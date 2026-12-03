@@ -8588,7 +8588,7 @@ pcall(function()
     ENKY_PanelBtn.Size = UDim2.new(0, 24, 0, 22)
     ENKY_PanelBtn.Position = UDim2.new(1, -78, 0, 4)
     ENKY_PanelBtn.BackgroundColor3 = Color3.fromRGB(14, 40, 85)
-    ENKY_PanelBtn.Text = "⊞"
+    ENKY_PanelBtn.Text = "PANEL"
     ENKY_PanelBtn.TextColor3 = Color3.fromRGB(120, 210, 255)
     ENKY_PanelBtn.Font = Enum.Font.GothamBold
     ENKY_PanelBtn.TextSize = 14
@@ -8729,12 +8729,12 @@ pcall(function()
 
     local toggleBtn = nil
     for _, ch in ipairs(Header:GetChildren()) do
-        if ch:IsA("TextButton") and ch.Text == "⊞" then toggleBtn = ch break end
+        if ch:IsA("TextButton") and ch.Text == "PANEL" then toggleBtn = ch break end
     end
     if not toggleBtn then
         toggleBtn = mk(Header, "TextButton", {
             Size = UDim2.new(0, 24, 0, 22), Position = UDim2.new(1, -102, 0, 4),
-            BackgroundColor3 = Color3.fromRGB(14, 40, 85), Text = "⊞",
+            BackgroundColor3 = Color3.fromRGB(14, 40, 85), Text = "PANEL",
             TextColor3 = Color3.fromRGB(120, 210, 255), Font = Enum.Font.GothamBold, TextSize = 14
         })
     end
@@ -9495,3 +9495,82 @@ end)
 
 
 -- ====================================================================
+
+-- [P] ENKY: pociones siempre accesibles desde la cabecera
+pcall(function()
+    Title.Size = UDim2.new(1, -190, 1, 0)
+    local potBtn = Instance.new("TextButton", Header)
+    potBtn.Size = UDim2.new(0, 32, 0, 22)
+    potBtn.Position = UDim2.new(1, -156, 0, 4)
+    potBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 200)
+    potBtn.Text = "POT"
+    potBtn.TextColor3 = Color3.new(1, 1, 1)
+    potBtn.Font = Enum.Font.GothamBold
+    potBtn.TextSize = 8
+    Instance.new("UICorner", potBtn).CornerRadius = UDim.new(0, 5)
+
+    local pop = Instance.new("Frame", MainFrame)
+    pop.Size = UDim2.new(0, 250, 0, 250)
+    pop.Position = UDim2.new(0.5, -125, 0.5, -125)
+    pop.BackgroundColor3 = Color3.fromRGB(10, 22, 44)
+    pop.BorderSizePixel = 2
+    pop.BorderColor3 = Color3.fromRGB(0, 160, 255)
+    pop.ZIndex = 100
+    pop.Visible = false
+    Instance.new("UICorner", pop).CornerRadius = UDim.new(0, 10)
+
+    local lbl = Instance.new("TextLabel", pop)
+    lbl.Size = UDim2.new(1, -16, 0, 22)
+    lbl.Position = UDim2.new(0, 8, 0, 4)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "[P] POCIONES"
+    lbl.TextColor3 = Color3.fromRGB(0, 190, 255)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+    lbl.ZIndex = 101
+
+    local counts = { 1, 5, 10, 25, 50 }
+    local ci = 2
+    local cb = Instance.new("TextButton", pop)
+    cb.Size = UDim2.new(0, 80, 0, 20)
+    cb.Position = UDim2.new(1, -88, 0, 4)
+    cb.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
+    cb.Text = "Cant: 5"
+    cb.TextColor3 = Color3.new(1, 1, 1)
+    cb.Font = Enum.Font.GothamBold
+    cb.TextSize = 8
+    cb.ZIndex = 101
+    cb.MouseButton1Click:Connect(function()
+        ci = (ci % #counts) + 1
+        cb.Text = "Cant: " .. counts[ci]
+    end)
+
+    local pots = {
+        { 10047, "Suerte V1" }, { 10048, "Dano V1" }, { 10049, "Oro V1" },
+        { 10050, "Suerte V2" }, { 10051, "Dano V2" }, { 10052, "Oro V2" }
+    }
+    local unpackFn = unpack or table.unpack
+    for i, p in ipairs(pots) do
+        local b = Instance.new("TextButton", pop)
+        b.Size = UDim2.new(1, -16, 0, 28)
+        b.Position = UDim2.new(0, 8, 0, 30 + (i - 1) * 34)
+        b.BackgroundColor3 = Color3.fromRGB(20, 45, 85)
+        b.Text = "[P] " .. p[2] .. "  (USAR)"
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 9
+        b.ZIndex = 101
+        b.MouseButton1Click:Connect(function()
+            pcall(function()
+                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = counts[ci] } }))
+            end)
+            b.Text = "[OK] " .. p[2] .. " usada"
+            task.spawn(function()
+                task.wait(1)
+                if b.Parent then b.Text = "[P] " .. p[2] .. "  (USAR)" end
+            end)
+        end)
+    end
+
+    potBtn.MouseButton1Click:Connect(function() pop.Visible = not pop.Visible end)
+end)
