@@ -9497,18 +9497,7 @@ end)
 -- ====================================================================
 -- ✨ ENKY CLEAN UI: interfaz nueva, distribuida y responsive
 -- ====================================================================
-pcall(function()
-    MainFrame.Visible = false
-    for _, child in ipairs(ScreenGui:GetChildren()) do
-        if child:IsA("GuiObject") and child.Name ~= "ScreenGui" then
-            if child.Name == "QuirkTargetModal" or child.Name == "AriseCompleteHubGUI" then
-                -- se dejan visibles solo cuando se abren
-            else
-                child.Visible = false
-            end
-        end
-    end
-
+local okClean, errClean = pcall(function()
     local cam = Workspace and Workspace.CurrentCamera
     local function vps() return (cam and cam.ViewportSize) or Vector2.new(500, 360) end
     local neon = Color3.fromRGB(0, 160, 255)
@@ -9886,4 +9875,25 @@ pcall(function()
         rb.MouseButton1Click:Connect(function() win.Visible = true; rb:Destroy() end)
     end)
     closeBtn.MouseButton1Click:Connect(function() win:Destroy() end)
+
+    -- Ocultar la GUI anterior solo cuando la nueva ya esta lista
+    MainFrame.Visible = false
+    for _, child in ipairs(ScreenGui:GetChildren()) do
+        if child:IsA("GuiObject") and child ~= win then
+            child.Visible = false
+        end
+    end
 end)
+if not okClean then
+    pcall(function()
+        local eg = Instance.new("ScreenGui", game:GetService("CoreGui"))
+        eg.DisplayOrder = 999999
+        local lb = Instance.new("TextLabel", eg)
+        lb.Size = UDim2.new(1, 0, 0, 90)
+        lb.BackgroundColor3 = Color3.fromRGB(110, 0, 0)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.TextSize = 13
+        lb.TextWrapped = true
+        lb.Text = "ENKY UI ERROR: " .. tostring(errClean)
+    end)
+end
