@@ -9496,81 +9496,86 @@ end)
 
 -- ====================================================================
 
--- [P] ENKY: pociones siempre accesibles desde la cabecera
+-- [P] ENKY: pociones integradas en el panel derecho
 pcall(function()
-    Title.Size = UDim2.new(1, -190, 1, 0)
-    local potBtn = Instance.new("TextButton", Header)
-    potBtn.Size = UDim2.new(0, 32, 0, 22)
-    potBtn.Position = UDim2.new(1, -156, 0, 4)
-    potBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 200)
-    potBtn.Text = "POT"
-    potBtn.TextColor3 = Color3.new(1, 1, 1)
-    potBtn.Font = Enum.Font.GothamBold
-    potBtn.TextSize = 8
-    Instance.new("UICorner", potBtn).CornerRadius = UDim.new(0, 5)
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    local page = scroll and scroll:GetChildren()[2]
+    if not page then return end
 
-    local pop = Instance.new("Frame", MainFrame)
-    pop.Size = UDim2.new(0, 250, 0, 250)
-    pop.Position = UDim2.new(0.5, -125, 0.5, -125)
-    pop.BackgroundColor3 = Color3.fromRGB(10, 22, 44)
-    pop.BorderSizePixel = 2
-    pop.BorderColor3 = Color3.fromRGB(0, 160, 255)
-    pop.ZIndex = 100
-    pop.Visible = false
-    Instance.new("UICorner", pop).CornerRadius = UDim.new(0, 10)
+    -- ocultar filas antiguas de pociones
+    for _, ch in ipairs(page:GetChildren()) do
+        if ch:IsA("GuiObject") and ch.Position.Y.Offset >= 398 then
+            ch.Visible = false
+        end
+    end
 
-    local lbl = Instance.new("TextLabel", pop)
-    lbl.Size = UDim2.new(1, -16, 0, 22)
-    lbl.Position = UDim2.new(0, 8, 0, 4)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = "[P] POCIONES"
-    lbl.TextColor3 = Color3.fromRGB(0, 190, 255)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 11
-    lbl.ZIndex = 101
+    local neon = Color3.fromRGB(0, 160, 255)
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local cardP = mk(page, "Frame", {
+        Size = UDim2.new(1, -8, 0, 210), Position = UDim2.new(0, 4, 0, 398),
+        BackgroundColor3 = Color3.fromRGB(14, 28, 54), BorderSizePixel = 0, ZIndex = 62
+    })
+    mk(cardP, "UICorner", { CornerRadius = UDim.new(0, 10) })
+    mk(cardP, "UIStroke", { Color = neon, Thickness = 1.5, Transparency = 0.5 })
+    mk(cardP, "TextLabel", {
+        Size = UDim2.new(1, -100, 0, 24), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[P] POCIONES", TextColor3 = neon,
+        Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 63
+    })
 
     local counts = { 1, 5, 10, 25, 50 }
     local ci = 2
-    local cb = Instance.new("TextButton", pop)
-    cb.Size = UDim2.new(0, 80, 0, 20)
-    cb.Position = UDim2.new(1, -88, 0, 4)
-    cb.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
-    cb.Text = "Cant: 5"
-    cb.TextColor3 = Color3.new(1, 1, 1)
-    cb.Font = Enum.Font.GothamBold
-    cb.TextSize = 8
-    cb.ZIndex = 101
+    local cb = mk(cardP, "TextButton", {
+        Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0, 7),
+        BackgroundColor3 = Color3.fromRGB(20, 60, 110), Text = "Cant: 5 ▾",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 64
+    })
+    mk(cb, "UICorner", { CornerRadius = UDim.new(0, 5) })
     cb.MouseButton1Click:Connect(function()
         ci = (ci % #counts) + 1
-        cb.Text = "Cant: " .. counts[ci]
+        cb.Text = "Cant: " .. counts[ci] .. " ▾"
     end)
 
     local pots = {
-        { 10047, "Suerte V1" }, { 10048, "Dano V1" }, { 10049, "Oro V1" },
-        { 10050, "Suerte V2" }, { 10051, "Dano V2" }, { 10052, "Oro V2" }
+        { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
+        { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
+        { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
+        { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
+        { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
+        { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
     }
     local unpackFn = unpack or table.unpack
     for i, p in ipairs(pots) do
-        local b = Instance.new("TextButton", pop)
-        b.Size = UDim2.new(1, -16, 0, 28)
-        b.Position = UDim2.new(0, 8, 0, 30 + (i - 1) * 34)
-        b.BackgroundColor3 = Color3.fromRGB(20, 45, 85)
-        b.Text = "[P] " .. p[2] .. "  (USAR)"
-        b.TextColor3 = Color3.new(1, 1, 1)
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 9
-        b.ZIndex = 101
+        local col = (i - 1) % 3
+        local rowIdx = math.floor((i - 1) / 3)
+        local bw = (cardP.AbsoluteSize.X - 30) / 3
+        if bw <= 0 then bw = 90 end
+        local b = mk(cardP, "TextButton", {
+            Size = UDim2.new(0.31, -4, 0, 66),
+            Position = UDim2.new(0.02 + col * 0.32, 0, 0, 34 + rowIdx * 76),
+            BackgroundColor3 = p[3], Text = "[P]\n" .. p[2],
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9,
+            TextWrapped = true, ZIndex = 64
+        })
+        mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
+        mk(b, "UIStroke", { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.75 })
         b.MouseButton1Click:Connect(function()
             pcall(function()
                 ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = counts[ci] } }))
             end)
-            b.Text = "[OK] " .. p[2] .. " usada"
+            b.Text = "[OK]\n" .. p[2]
             task.spawn(function()
-                task.wait(1)
-                if b.Parent then b.Text = "[P] " .. p[2] .. "  (USAR)" end
+                task.wait(1.2)
+                if b.Parent then b.Text = "[P]\n" .. p[2] end
             end)
         end)
     end
 
-    potBtn.MouseButton1Click:Connect(function() pop.Visible = not pop.Visible end)
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 750)
 end)
