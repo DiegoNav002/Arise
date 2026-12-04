@@ -9268,3 +9268,59 @@ pcall(function()
         end
     end
 end)
+
+
+-- [A] ENKY: mejor acomodo de tarjetas dentro de la interfaz actual
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    if not panel or not scroll then return end
+
+    local neon = Color3.fromRGB(0, 160, 255)
+    local pages = {}
+    for _, ch in ipairs(scroll:GetChildren()) do
+        if ch:IsA("Frame") then pages[#pages + 1] = ch end
+    end
+
+    for _, page in ipairs(pages) do
+        local ul = page:FindFirstChildOfClass("UIListLayout")
+        if not ul then ul = Instance.new("UIListLayout", page) end
+        ul.Padding = UDim.new(0, 8)
+        ul.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        ul.SortOrder = Enum.SortOrder.LayoutOrder
+
+        local order = 0
+        for _, ch in ipairs(page:GetChildren()) do
+            if ch:IsA("GuiObject") and not ch:IsA("UIListLayout") then
+                order = order + 1
+                ch.LayoutOrder = order
+                if ch:IsA("Frame") then
+                    ch.Size = UDim2.new(1, -8, 0, 88)
+                    if not ch:FindFirstChildOfClass("UICorner") then
+                        Instance.new("UICorner", ch).CornerRadius = UDim.new(0, 8)
+                    end
+                    if not ch:FindFirstChildOfClass("UIStroke") then
+                        local s = Instance.new("UIStroke", ch)
+                        s.Color = neon
+                        s.Thickness = 1
+                        s.Transparency = 0.6
+                    end
+                end
+            end
+        end
+        page.Size = UDim2.new(1, -8, 0, math.max(300, 20 + order * 96))
+    end
+
+    pcall(function() scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y end)
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 900)
+
+    -- botones del menu lateral bien espaciados
+    local navIdx = 0
+    for _, b in ipairs(TabBar:GetChildren()) do
+        if b:IsA("TextButton") then
+            navIdx = navIdx + 1
+            b.Position = UDim2.new(0, 5, 0, 26 + (navIdx - 1) * 40)
+            b.Size = UDim2.new(1, -10, 0, 34)
+        end
+    end
+end)
