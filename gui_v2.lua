@@ -8580,128 +8580,6 @@ chk(4, function()
     switchTab(OPT.currentTab or 1)
 end)
 
--- ====================================================================
--- [S] ENKY: panel de selección múltiple (mapas, niveles, rasgos, farmeo)
--- ====================================================================
-pcall(function()
-    local ENKY_PanelBtn = Instance.new("TextButton", Header)
-    ENKY_PanelBtn.Size = UDim2.new(0, 24, 0, 22)
-    ENKY_PanelBtn.Position = UDim2.new(1, -78, 0, 4)
-    ENKY_PanelBtn.BackgroundColor3 = Color3.fromRGB(14, 40, 85)
-    ENKY_PanelBtn.Text = "PANEL"
-    ENKY_PanelBtn.TextColor3 = Color3.fromRGB(120, 210, 255)
-    ENKY_PanelBtn.Font = Enum.Font.GothamBold
-    ENKY_PanelBtn.TextSize = 14
-    Instance.new("UICorner", ENKY_PanelBtn).CornerRadius = UDim.new(0, 5)
-
-    local ENKY_Panel = Instance.new("Frame", MainFrame)
-    ENKY_Panel.Size = UDim2.new(1, -16, 1, -46)
-    ENKY_Panel.Position = UDim2.new(0, 8, 0, 42)
-    ENKY_Panel.BackgroundColor3 = Color3.fromRGB(8, 18, 38)
-    ENKY_Panel.BorderSizePixel = 0
-    ENKY_Panel.ZIndex = 50
-    ENKY_Panel.Visible = false
-    Instance.new("UICorner", ENKY_Panel).CornerRadius = UDim.new(0, 10)
-    local pStroke = Instance.new("UIStroke", ENKY_Panel)
-    pStroke.Color = Color3.fromRGB(0, 150, 255)
-    pStroke.Thickness = 1.5
-    pStroke.Transparency = 0.4
-
-    local ENKY_Scroll = Instance.new("ScrollingFrame", ENKY_Panel)
-    ENKY_Scroll.Size = UDim2.new(1, -8, 1, -8)
-    ENKY_Scroll.Position = UDim2.new(0, 4, 0, 4)
-    ENKY_Scroll.BackgroundTransparency = 1
-    ENKY_Scroll.BorderSizePixel = 0
-    ENKY_Scroll.ScrollBarThickness = 5
-    ENKY_Scroll.ScrollBarImageColor3 = Color3.fromRGB(0, 150, 255)
-    ENKY_Scroll.ZIndex = 51
-    Instance.new("UICorner", ENKY_Scroll).CornerRadius = UDim.new(0, 8)
-
-    local y = 4
-    local function section(text)
-        local l = Instance.new("TextLabel", ENKY_Scroll)
-        l.Size = UDim2.new(1, -8, 0, 18)
-        l.Position = UDim2.new(0, 4, 0, y)
-        l.BackgroundTransparency = 1
-        l.Text = text
-        l.TextColor3 = Color3.fromRGB(0, 190, 255)
-        l.Font = Enum.Font.GothamBold
-        l.TextSize = 10
-        l.TextXAlignment = Enum.TextXAlignment.Left
-        l.ZIndex = 51
-        y = y + 20
-    end
-    local function toggle(label, get, set)
-        local b = Instance.new("TextButton", ENKY_Scroll)
-        b.Size = UDim2.new(1, -8, 0, 18)
-        b.Position = UDim2.new(0, 4, 0, y)
-        b.BackgroundColor3 = Color3.fromRGB(16, 32, 62)
-        b.TextColor3 = Color3.fromRGB(195, 220, 255)
-        b.Font = Enum.Font.Gotham
-        b.TextSize = 9
-        b.TextXAlignment = Enum.TextXAlignment.Left
-        b.ZIndex = 51
-        local function refresh()
-            b.Text = (get() and "✓ " or "   ") .. label
-            b.BackgroundColor3 = get() and Color3.fromRGB(16, 75, 125) or Color3.fromRGB(16, 32, 62)
-        end
-        b.MouseButton1Click:Connect(function()
-            set(not get())
-            refresh()
-        end)
-        refresh()
-        y = y + 20
-    end
-
-    section("[M] MAPAS NORMALES (se alternan)")
-    for i, m in ipairs(NORMAL_RAID_LIST) do
-        toggle(m.name,
-            function() return ENKY_MultiMaps.normal[i] == true end,
-            function(v) ENKY_MultiMaps.normal[i] = v or nil end)
-    end
-    section("[T] TORRES DE ASCENSIÓN (se alternan)")
-    for i, m in ipairs(ASCENSION_RAID_LIST) do
-        toggle(m.name,
-            function() return ENKY_MultiMaps.tower[i] == true end,
-            function(v) ENKY_MultiMaps.tower[i] = v or nil end)
-    end
-    section("[*] NIVELES DE INCURSIÓN")
-    for i, d in ipairs(NORMAL_TIER_DEFINITIONS) do
-        toggle(d.name,
-            function() return selectedNormalTiers[i] == true end,
-            function(v) selectedNormalTiers[i] = v end)
-    end
-    section("[*] NIVELES DE TORRE")
-    for i, d in ipairs(ASCENSION_TIER_DEFINITIONS) do
-        toggle(d.name,
-            function() return selectedAscTiers[i] == true end,
-            function(v) selectedAscTiers[i] = v end)
-    end
-    section("[T] OBJETIVOS DE TIRADA (se combinan)")
-    for i = 1, 4 do
-        local names = { "Mítico+ / Q5+", "Legendario+ / Q4+", "Personalizados", "Más alto" }
-        toggle(names[i],
-            function() return ENKY_MultiPresets[i] == true end,
-            function(v) ENKY_MultiPresets[i] = v or nil end)
-    end
-    section("[+] VELOCIDADES (se alternan)")
-    for i, m in ipairs(QUIRK_SPEED_MODES) do
-        toggle(m.name,
-            function() return ENKY_MultiSpeeds[i] == true end,
-            function(v) ENKY_MultiSpeeds[i] = v or nil end)
-    end
-    section("[F] FILTROS DE FARMEO (se combinan)")
-    for i, m in ipairs(FARM_FILTER_MODES) do
-        toggle(m.name,
-            function() return ENKY_MultiFarm[i] == true end,
-            function(v) ENKY_MultiFarm[i] = v or nil end)
-    end
-
-    ENKY_Scroll.CanvasSize = UDim2.new(0, 0, 0, y + 8)
-    ENKY_PanelBtn.MouseButton1Click:Connect(function()
-        ENKY_Panel.Visible = not ENKY_Panel.Visible
-    end)
-end)
 
 -- ====================================================================
 -- 🪟 ENKY UI: estructura tipo preview (sidebar + tarjetas + desplegables)
@@ -8727,18 +8605,7 @@ pcall(function()
     })
     mk(panel, "UICorner", { CornerRadius = UDim.new(0, 10) })
 
-    local toggleBtn = nil
-    for _, ch in ipairs(Header:GetChildren()) do
-        if ch:IsA("TextButton") and ch.Text == "PANEL" then toggleBtn = ch break end
-    end
-    if not toggleBtn then
-        toggleBtn = mk(Header, "TextButton", {
-            Size = UDim2.new(0, 24, 0, 22), Position = UDim2.new(1, -102, 0, 4),
-            BackgroundColor3 = Color3.fromRGB(14, 40, 85), Text = "PANEL",
-            TextColor3 = Color3.fromRGB(120, 210, 255), Font = Enum.Font.GothamBold, TextSize = 14
-        })
-    end
-    toggleBtn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
+    panel.Visible = true
 
     local tabs = {}
     for i, n in ipairs({ "Incursión", "Granja", "Tirada", "Ajustes", "Info" }) do
@@ -9305,196 +9172,6 @@ pcall(function()
 end)
 
 -- ====================================================================
--- 🧪 ENKY: sistema de pociones (PotionMerge)
--- ====================================================================
-pcall(function()
-    local panel = MainFrame:FindFirstChild("ENKY_Modern")
-    if not panel then return end
-    local scroll = panel:FindFirstChildOfClass("ScrollingFrame")
-    local page = scroll and scroll:GetChildren()[2]
-    if not page then return end
-
-    local neon = Color3.fromRGB(0, 150, 255)
-    local soft = Color3.fromRGB(185, 215, 255)
-    local unpackFn = unpack or table.unpack
-    local counts = { 1, 5, 10, 25, 50 }
-    local countIndex = 2
-
-    local function mk(parent, class, props)
-        local o = Instance.new(class, parent)
-        for k, v in pairs(props) do o[k] = v end
-        return o
-    end
-
-    local titleLbl = mk(page, "TextLabel", {
-        Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.new(0, 4, 0, 398),
-        BackgroundTransparency = 1, Text = "[*] POCIONES", TextColor3 = neon,
-        Font = Enum.Font.GothamBold, TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 62
-    })
-
-    local countBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0, 80, 0, 18), Position = UDim2.new(1, -86, 0, 398),
-        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Cant: 5 ▾",
-        TextColor3 = soft, Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 64
-    })
-    countBtn.MouseButton1Click:Connect(function()
-        countIndex = (countIndex % #counts) + 1
-        countBtn.Text = "Cant: " .. counts[countIndex] .. " ▾"
-    end)
-
-    local potions = {
-        { 10047, "Suerte V1" },
-        { 10048, "Daño V1" },
-        { 10049, "Oro V1" },
-        { 10050, "Suerte V2" },
-        { 10051, "Daño V2" },
-        { 10052, "Oro V2" }
-    }
-    for i, p in ipairs(potions) do
-        local row = mk(page, "Frame", {
-            Size = UDim2.new(1, -8, 0, 40), Position = UDim2.new(0, 4, 0, 420 + (i - 1) * 48),
-            BackgroundColor3 = Color3.fromRGB(16, 32, 62), BorderSizePixel = 0, ZIndex = 62
-        })
-        mk(row, "UICorner", { CornerRadius = UDim.new(0, 6) })
-        mk(row, "UIStroke", { Color = Color3.fromRGB(0, 120, 200), Thickness = 1, Transparency = 0.6 })
-        mk(row, "TextLabel", {
-            Size = UDim2.new(1, -80, 1, 0), Position = UDim2.new(0, 8, 0, 0),
-            BackgroundTransparency = 1, Text = "[P] " .. p[2],
-            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9,
-            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 63
-        })
-        local useBtn = mk(row, "TextButton", {
-            Size = UDim2.new(0, 62, 0, 24), Position = UDim2.new(1, -68, 0, 8),
-            BackgroundColor3 = Color3.fromRGB(0, 120, 200), Text = "USAR",
-            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 64
-        })
-        mk(useBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-        useBtn.MouseButton1Click:Connect(function()
-            pcall(function()
-                local args = { { id = p[1], count = counts[countIndex] } }
-                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn(args))
-            end)
-        end)
-    end
-    scroll.CanvasSize = UDim2.new(0, 0, 0, 1100)
-end)
-
-
--- ====================================================================
--- 📱 ENKY: diseño responsive para celular
--- ====================================================================
-pcall(function()
-    local cam = Workspace and Workspace.CurrentCamera
-    local function vp()
-        return (cam and cam.ViewportSize) or Vector2.new(500, 360)
-    end
-    local panel = MainFrame:FindFirstChild("ENKY_Modern")
-    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
-
-    -- guardar tamaños de texto originales una sola vez
-    if scroll then
-        for _, d in ipairs(scroll:GetDescendants()) do
-            if (d:IsA("TextLabel") or d:IsA("TextButton")) and d:GetAttribute("ENKYBaseText") == nil then
-                d:SetAttribute("ENKYBaseText", d.TextSize)
-            end
-        end
-    end
-
-    local function clampPops()
-        if not panel then return end
-        local pw = panel.AbsoluteSize.X
-        for _, pop in ipairs(panel:GetChildren()) do
-            if pop:IsA("Frame") and pop.ZIndex >= 100 then
-                local function fix()
-                    local maxX = pw - pop.Size.X.Offset - 4
-                    if pop.Position.X.Offset > maxX then
-                        pop.Position = UDim2.new(0, math.max(2, maxX),
-                            pop.Position.Y.Scale, pop.Position.Y.Offset)
-                    end
-                end
-                fix()
-                pop:GetPropertyChangedSignal("Visible"):Connect(function()
-                    if pop.Visible then pcall(fix) end
-                end)
-            end
-        end
-    end
-    clampPops()
-
-    local function apply()
-        local v = vp()
-        local w = math.min(500, v.X - 16)
-        local h = math.min(360, v.Y - 70)
-        if w < 240 then w = math.max(200, v.X - 8) end
-        if h < 200 then h = math.max(180, v.Y - 40) end
-        MainFrame.Size = UDim2.new(0, w, 0, h)
-        MainFrame.Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2)
-
-        -- cabecera: 5 botones + titulo
-        Title.Size = UDim2.new(1, -146, 1, 0)
-        if w < 380 then Title.TextSize = 11 else Title.TextSize = 13 end
-
-        -- barra lateral
-        local sw = math.max(68, math.min(96, w * 0.22))
-        TabBar.Size = UDim2.new(0, sw, 1, -46)
-        local navH = math.max(28, math.min(34, h * 0.09))
-        local navIdx = 0
-        for _, b in ipairs(TabBar:GetChildren()) do
-            if b:IsA("TextButton") then
-                navIdx = navIdx + 1
-                b.Size = UDim2.new(1, -10, 0, navH)
-                b.Position = UDim2.new(0, 5, 0, 26 + (navIdx - 1) * (navH + 4))
-                b.TextSize = (sw < 78) and 8 or 10
-            elseif b:IsA("TextLabel") then
-                b.TextSize = (sw < 78) and 8 or 9
-            end
-        end
-        local prof = TabBar:FindFirstChild("ProfileCard")
-        if prof then
-            local ph = math.max(48, math.min(60, h * 0.18))
-            prof.Size = UDim2.new(1, -10, 0, ph)
-            prof.Position = UDim2.new(0, 5, 1, -(ph + 6))
-        end
-
-        -- panel de contenido
-        if panel then
-            panel.Position = UDim2.new(0, sw + 10, 0, 42)
-            panel.Size = UDim2.new(1, -(sw + 18), 1, -46)
-        end
-
-        -- texto proporcional (sin acumular reducciones)
-        if scroll then
-            local scale = math.min(1, w / 500)
-            for _, d in ipairs(scroll:GetDescendants()) do
-                if d:IsA("TextLabel") or d:IsA("TextButton") then
-                    local base = d:GetAttribute("ENKYBaseText")
-                    if base then d.TextSize = math.max(7, math.floor(base * scale)) end
-                end
-            end
-        end
-    end
-    apply()
-
-    -- volver a aplicar al girar la pantalla
-    if cam then
-        cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(apply) end)
-    end
-
-    -- si el boton [E] vuelve al tamano fijo, lo reajustamos al celular
-    for _, b in ipairs(Header:GetChildren()) do
-        if b:IsA("TextButton") and b.Text == "[E]" then
-            b.MouseButton1Click:Connect(function()
-                task.defer(function()
-                    if MainFrame.Size.X.Offset < 600 then pcall(apply) end
-                end)
-            end)
-        end
-    end
-end)
-
-
--- ====================================================================
 
 -- [P] ENKY: pociones integradas en el panel derecho
 pcall(function()
@@ -9529,17 +9206,19 @@ pcall(function()
         Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 63
     })
 
-    local counts = { 1, 5, 10, 25, 50 }
-    local ci = 2
+    -- La maquina acepta maximo 5 materiales para fabricar 1 pucion (100%).
+    -- Este selector indica cuantas fabricaciones hacer, no la cantidad por fabricacion.
+    local vecesList = { 1, 2, 5, 10 }
+    local vi = 1
     local cb = mk(cardP, "TextButton", {
-        Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0, 7),
-        BackgroundColor3 = Color3.fromRGB(20, 60, 110), Text = "Cant: 5 ▾",
+        Size = UDim2.new(0, 84, 0, 22), Position = UDim2.new(1, -92, 0, 7),
+        BackgroundColor3 = Color3.fromRGB(20, 60, 110), Text = "Veces: 1 ▾",
         TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 64
     })
     mk(cb, "UICorner", { CornerRadius = UDim.new(0, 5) })
     cb.MouseButton1Click:Connect(function()
-        ci = (ci % #counts) + 1
-        cb.Text = "Cant: " .. counts[ci] .. " ▾"
+        vi = (vi % #vecesList) + 1
+        cb.Text = "Veces: " .. vecesList[vi] .. " ▾"
     end)
 
     local pots = {
@@ -9566,10 +9245,16 @@ pcall(function()
         mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
         mk(b, "UIStroke", { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.75 })
         b.MouseButton1Click:Connect(function()
-            pcall(function()
-                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = counts[ci] } }))
+            local n = vecesList[vi]
+            task.spawn(function()
+                for k = 1, n do
+                    pcall(function()
+                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = 5 } }))
+                    end)
+                    if k < n then task.wait(0.12) end
+                end
             end)
-            b.Text = "[OK]\n" .. p[2]
+            b.Text = "[OK] x" .. n .. "\n" .. p[2]
             task.spawn(function()
                 task.wait(1.2)
                 if b.Parent then b.Text = "[P]\n" .. p[2] end
