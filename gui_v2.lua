@@ -9330,3 +9330,103 @@ pcall(function()
         end
     end
 end)
+
+
+-- [R] ENKY: menu lateral nuevo (6 opciones, siempre visible)
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    if not panel or not scroll then return end
+
+    local pages = {}
+    for _, ch in ipairs(scroll:GetChildren()) do
+        if ch:IsA("Frame") then pages[#pages + 1] = ch end
+    end
+
+    local neon = Color3.fromRGB(0, 160, 255)
+    local dark = Color3.fromRGB(16, 32, 62)
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    TabBar.Visible = false
+
+    local rail = mk(MainFrame, "Frame", {
+        Name = "ENKY_Rail", Size = UDim2.new(0, 88, 1, -46),
+        Position = UDim2.new(0, 6, 0, 42), BackgroundColor3 = Color3.fromRGB(9, 18, 36),
+        BorderSizePixel = 0, ZIndex = 70
+    })
+    mk(rail, "UICorner", { CornerRadius = UDim.new(0, 8) })
+    mk(rail, "UIStroke", { Color = neon, Thickness = 1, Transparency = 0.6 })
+
+    local labels = {
+        "[R] Incursión", "[F] Granja", "[T] Tirada",
+        "[S] Ajustes", "[I] Info", "[P] Pociones"
+    }
+    local btns = {}
+    for i, label in ipairs(labels) do
+        local b = mk(rail, "TextButton", {
+            Size = UDim2.new(1, -10, 0, 36), Position = UDim2.new(0, 5, 0, 6 + (i - 1) * 42),
+            BackgroundColor3 = (i == 1) and neon or dark,
+            Text = label, TextColor3 = Color3.new(1, 1, 1),
+            Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 71
+        })
+        mk(b, "UICorner", { CornerRadius = UDim.new(0, 6) })
+        btns[i] = b
+    end
+
+    mk(rail, "TextLabel", {
+        Size = UDim2.new(1, -10, 0, 20), Position = UDim2.new(0, 5, 1, -26),
+        BackgroundTransparency = 1, Text = "[+] ENKY HUB",
+        TextColor3 = neon, Font = Enum.Font.GothamBold, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 71
+    })
+
+    local function show(idx)
+        for j, p in ipairs(pages) do p.Visible = (j == idx) end
+        for k, b in ipairs(btns) do b.BackgroundColor3 = (k == idx) and neon or dark end
+    end
+    for i, b in ipairs(btns) do
+        b.MouseButton1Click:Connect(function() show(i) end)
+    end
+    show(1)
+
+    -- el panel de contenido se corre al lado del menu nuevo
+    panel.Position = UDim2.new(0, 102, 0, 42)
+    panel.Size = UDim2.new(1, -110, 1, -46)
+end)
+
+
+-- [S] ENKY: asegurar cierre del modal de Skill Bug y ocultar boton suelto
+pcall(function()
+    if OPT.sb and OPT.sb.EnemyModal then
+        local m = OPT.sb.EnemyModal
+        if not m:GetAttribute("ENKYRaised") then
+            m:SetAttribute("ENKYRaised", true)
+            m.ZIndex = m.ZIndex + 100
+            for _, d in ipairs(m:GetDescendants()) do
+                if d:IsA("GuiObject") then d.ZIndex = d.ZIndex + 100 end
+            end
+        end
+        for _, d in ipairs(m:GetDescendants()) do
+            if d:IsA("TextButton") and (d.Text:find("Cerrar") or d.Text:find("Close")) then
+                d.MouseButton1Click:Connect(function() m.Visible = false end)
+            end
+        end
+    end
+
+    -- ocultar cualquier toggle de Skill Bug que no este dentro del panel moderno
+    for _, d in ipairs(ScreenGui:GetDescendants()) do
+        if d:IsA("TextButton") and d.Text:find("SKILL BUG") then
+            local inPanel = false
+            local p = d.Parent
+            while p do
+                if p.Name == "ENKY_Modern" then inPanel = true; break end
+                p = p.Parent
+            end
+            if not inPanel then d.Visible = false end
+        end
+    end
+end)
