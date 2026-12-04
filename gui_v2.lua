@@ -252,6 +252,12 @@ local raidTypeIndex = 1       -- 1 = [R] Normal Raid, 2 = [T] Ascension Tower, 3
 local selectedNormalIndex = 10 -- เริ่มต้นที่ Normal Map 21: Cursed City
 local selectedAscIndex = 21   -- เริ่มต้นที่ Asc 21: Ashborn+1
 local farmFilterIndex = 1     -- All Mobs
+local ENKY_MultiMaps    = { normal = {}, tower = {} }
+local ENKY_MultiPresets = {}
+local ENKY_MultiSpeeds  = {}
+local ENKY_MultiFarm    = {}
+local ENKY_speedCursor  = 0
+local ENKY_farmFast     = true
 local ATTACK_INTERVAL = 0.20  -- ความเร็วรอบฟันที่เสถียรที่สุด สอดคล้องกับคูลดาวน์เซิร์ฟเวอร์
 
 local FARM_FILTER_MODES = {
@@ -6691,8 +6697,8 @@ local function autoFarmMapLoop()
 
         -- ตรวจสอบการตายและตรวจจับมอนบัคซ้อนกันที่ตีไม่เข้า (Fast Kill + Overlap Stall Detector)
         local targetDied = false
-        for checkTick = 1, 5 do
-            task.wait(0.1)
+        for checkTick = 1, (ENKY_farmFast and 3 or 5) do
+            task.wait(ENKY_farmFast and 0.06 or 0.1)
             local checkEnt = EnemyManager and EnemyManager.enemyEntitys and EnemyManager.enemyEntitys[guid]
             local hpNow = checkEnt and checkEnt.data and tonumber(checkEnt.data.hp)
             local hasDeathM1 = model and model:FindFirstChild("DeathM1", true) ~= nil
@@ -9578,4 +9584,188 @@ pcall(function()
     end
 
     scroll.CanvasSize = UDim2.new(0, 0, 0, 750)
+end)
+
+
+-- [P] ENKY: Pociones en menu lateral + panel siempre visible
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    if not scroll then return end
+
+    local pages = {}
+    for _, ch in ipairs(scroll:GetChildren()) do
+        if ch:IsA("Frame") then pages[#pages + 1] = ch end
+    end
+
+    local neon = Color3.fromRGB(0, 160, 255)
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    -- pagina de pociones
+    local p6 = mk(scroll, "Frame", {
+        Size = UDim2.new(1, -8, 0, 260), Position = UDim2.new(0, 4, 0, 0),
+        BackgroundTransparency = 1, Visible = false
+    })
+
+    local cardP = mk(p6, "Frame", {
+        Size = UDim2.new(1, -4, 0, 240), Position = UDim2.new(0, 2, 0, 4),
+        BackgroundColor3 = Color3.fromRGB(14, 28, 54), BorderSizePixel = 0
+    })
+    mk(cardP, "UICorner", { CornerRadius = UDim.new(0, 10) })
+    mk(cardP, "UIStroke", { Color = neon, Thickness = 1.5, Transparency = 0.5 })
+    mk(cardP, "TextLabel", {
+        Size = UDim2.new(1, -96, 0, 24), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[P] POCIONES", TextColor3 = neon,
+        Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
+    })
+
+    local counts = { 1, 5, 10, 25, 50 }
+    local ci = 2
+    local cb = mk(cardP, "TextButton", {
+        Size = UDim2.new(0, 76, 0, 22), Position = UDim2.new(1, -84, 0, 7),
+        BackgroundColor3 = Color3.fromRGB(20, 60, 110), Text = "Cant: 5 ▾",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    mk(cb, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    cb.MouseButton1Click:Connect(function() ci = (ci % #counts) + 1; cb.Text = "Cant: " .. counts[ci] .. " ▾" end)
+
+    local pots = {
+        { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
+        { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
+        { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
+        { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
+        { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
+        { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
+    }
+    local unpackFn = unpack or table.unpack
+    for i, p in ipairs(pots) do
+        local col = (i - 1) % 3
+        local rowIdx = math.floor((i - 1) / 3)
+        local b = mk(cardP, "TextButton", {
+            Size = UDim2.new(0.31, -4, 0, 66),
+            Position = UDim2.new(0.02 + col * 0.32, 0, 0, 34 + rowIdx * 76),
+            BackgroundColor3 = p[3], Text = "[P]\n" .. p[2],
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9,
+            TextWrapped = true
+        })
+        mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
+        b.MouseButton1Click:Connect(function()
+            pcall(function()
+                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = counts[ci] } }))
+            end)
+            b.Text = "[OK]\n" .. p[2]
+            task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. p[2] end end)
+        end)
+    end
+
+    -- boton en menu lateral
+    local navBtn = mk(TabBar, "TextButton", {
+        Size = UDim2.new(1, -10, 0, 34), BackgroundColor3 = Color3.fromRGB(16, 32, 62),
+        Text = "[P] Pociones", TextColor3 = Color3.fromRGB(185, 215, 255),
+        Font = Enum.Font.GothamBold, TextSize = 9
+    })
+    mk(navBtn, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    navBtn.MouseButton1Click:Connect(function()
+        for _, pg in ipairs(pages) do pg.Visible = (pg == p6) end
+        p6.Visible = true
+        for _, b in ipairs(TabBar:GetChildren()) do
+            if b:IsA("TextButton") then b.BackgroundColor3 = (b == navBtn) and neon or Color3.fromRGB(16, 32, 62) end
+        end
+        content.CanvasPosition = Vector2.new(0, 0)
+    end)
+
+    -- al usar otro boton del menu, cerrar la pagina de pociones
+    for _, b in ipairs(TabBar:GetChildren()) do
+        if b:IsA("TextButton") and b ~= navBtn then
+            b.MouseButton1Click:Connect(function() p6.Visible = false end)
+        end
+    end
+
+    -- el boton PANEL no debe ocultar el panel
+    for _, b in ipairs(Header:GetChildren()) do
+        if b:IsA("TextButton") and b.Text == "PANEL" then
+            b.MouseButton1Click:Connect(function() panel.Visible = true end)
+        end
+    end
+end)
+
+
+-- [X] ENKY: quitar botones que bugeaban, todo por menu lateral
+pcall(function()
+    for _, b in ipairs(Header:GetChildren()) do
+        if b:IsA("TextButton") and (b.Text == "-" or b.Text == "PANEL" or b.Text == "⊞" or b.Text == "+") then
+            b:Destroy()
+        end
+    end
+    local old = MainFrame:FindFirstChild("ENKY_Panel")
+    if old then old:Destroy() end
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    if panel then panel.Visible = true end
+
+    -- el menu lateral siempre visible y con sus 6 opciones
+    TabBar.Visible = true
+    for _, b in ipairs(TabBar:GetChildren()) do
+        if b:IsA("TextButton") then b.Visible = true end
+    end
+end)
+
+
+-- [-/+] ENKY: minimizar y restaurar la GUI
+pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local minBtn = mk(Header, "TextButton", {
+        Size = UDim2.new(0, 24, 0, 22), Position = UDim2.new(1, -78, 0, 4),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "-",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 16
+    })
+    mk(minBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local restoreBtn = mk(ScreenGui, "TextButton", {
+        Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 10, 0, 110),
+        BackgroundColor3 = Color3.fromRGB(0, 150, 255), Text = "+",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 22,
+        ZIndex = 999, Visible = false
+    })
+    mk(restoreBtn, "UICorner", { CornerRadius = UDim.new(1, 0) })
+
+    minBtn.MouseButton1Click:Connect(function()
+        MainFrame.Visible = false
+        restoreBtn.Visible = true
+    end)
+    restoreBtn.MouseButton1Click:Connect(function()
+        MainFrame.Visible = true
+        restoreBtn.Visible = false
+    end)
+end)
+
+
+-- [+] ENKY: toggle de ataque rapido en Granja
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    local page = scroll and scroll:GetChildren()[2]
+    if not page then return end
+    local b = Instance.new("TextButton", page)
+    b.Size = UDim2.new(0, 88, 0, 20)
+    b.Position = UDim2.new(1, -94, 0, 4)
+    b.BackgroundColor3 = ENKY_farmFast and Color3.fromRGB(0, 130, 200) or Color3.fromRGB(50, 62, 85)
+    b.Text = ENKY_farmFast and "Ataque: RAPIDO" or "Ataque: NORMAL"
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 7
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+    b.MouseButton1Click:Connect(function()
+        ENKY_farmFast = not ENKY_farmFast
+        b.BackgroundColor3 = ENKY_farmFast and Color3.fromRGB(0, 130, 200) or Color3.fromRGB(50, 62, 85)
+        b.Text = ENKY_farmFast and "Ataque: RAPIDO" or "Ataque: NORMAL"
+    end)
 end)
