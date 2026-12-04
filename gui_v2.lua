@@ -9579,3 +9579,76 @@ pcall(function()
 
     scroll.CanvasSize = UDim2.new(0, 0, 0, 750)
 end)
+
+-- [P/S] ENKY: pestaña propia de pociones + Skill Bug dentro de Granja
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    if not panel or not scroll then return end
+    local pages = {}
+    for _, ch in ipairs(scroll:GetChildren()) do
+        if ch:IsA("Frame") then pages[#pages + 1] = ch end
+    end
+    local granja = pages[2]
+    local ajustes = pages[4]
+    if not granja or not ajustes then return end
+
+    local neon = Color3.fromRGB(0, 160, 255)
+    local function hasText(obj, txt)
+        for _, d in ipairs(obj:GetDescendants()) do
+            if d:IsA("TextLabel") or d:IsA("TextButton") then
+                if d.Text:lower():find(txt:lower()) then return true end
+            end
+        end
+        return false
+    end
+
+    -- pagina nueva de pociones
+    local pPot = Instance.new("Frame", scroll)
+    pPot.Size = UDim2.new(1, -8, 0, 300)
+    pPot.Position = UDim2.new(0, 4, 0, 0)
+    pPot.BackgroundTransparency = 1
+    pPot.Visible = false
+    table.insert(pages, pPot)
+
+    -- mover tarjeta de pociones desde Granja a la pagina nueva
+    for _, ch in ipairs(granja:GetChildren()) do
+        if ch:IsA("Frame") and hasText(ch, "POCIONES") then
+            ch.Parent = pPot
+            ch.Position = UDim2.new(0, 2, 0, 4)
+            break
+        end
+    end
+
+    -- mover Skill Bug de Ajustes a Granja
+    for _, ch in ipairs(ajustes:GetChildren()) do
+        if ch:IsA("Frame") and hasText(ch, "Skill Bug") then
+            ch.Parent = granja
+            ch.Position = UDim2.new(0, 4, 0, 398)
+            break
+        end
+    end
+
+    -- boton en menu lateral
+    local nav = Instance.new("TextButton", TabBar)
+    nav.Size = UDim2.new(1, -10, 0, 34)
+    nav.BackgroundColor3 = Color3.fromRGB(16, 32, 62)
+    nav.Text = "[P] Pociones"
+    nav.TextColor3 = Color3.new(1, 1, 1)
+    nav.Font = Enum.Font.GothamBold
+    nav.TextSize = 9
+    Instance.new("UICorner", nav).CornerRadius = UDim.new(0, 6)
+    nav.MouseButton1Click:Connect(function()
+        for _, p in ipairs(pages) do p.Visible = (p == pPot) end
+        for _, b in ipairs(TabBar:GetChildren()) do
+            if b:IsA("TextButton") then b.BackgroundColor3 = (b == nav) and neon or Color3.fromRGB(16, 32, 62) end
+        end
+    end)
+    for _, b in ipairs(TabBar:GetChildren()) do
+        if b:IsA("TextButton") and b ~= nav then
+            b.MouseButton1Click:Connect(function() pPot.Visible = false end)
+        end
+    end
+
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 760)
+end)
