@@ -9769,3 +9769,37 @@ pcall(function()
         b.Text = ENKY_farmFast and "Ataque: RAPIDO" or "Ataque: NORMAL"
     end)
 end)
+
+
+-- [LIMPIEZA] quitar panel viejo sin nombre y botones duplicados
+pcall(function()
+    local function isHubBtn(b)
+        if not b:IsA("TextButton") then return false end
+        local t = b.Text
+        return t == "-" or t == "—" or t == "+" or t == "PANEL" or t == "⊞"
+    end
+
+    local keptDash = false
+    for _, b in ipairs(Header:GetChildren()) do
+        if isHubBtn(b) then
+            if b.Text == "-" and not keptDash then
+                keptDash = true
+            else
+                b:Destroy()
+            end
+        end
+    end
+
+    for _, child in ipairs(MainFrame:GetChildren()) do
+        if child:IsA("Frame") and child.ZIndex == 50
+            and child.Size.X.Scale == 1 and child.Size.X.Offset == -16
+            and child.Position.Y.Offset == 42 then
+            child:Destroy()
+        end
+    end
+
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    if panel then panel.Visible = true end
+    MainFrame.Visible = true
+    TabBar.Visible = true
+end)
