@@ -252,6 +252,12 @@ local raidTypeIndex = 1       -- 1 = [R] Normal Raid, 2 = [T] Ascension Tower, 3
 local selectedNormalIndex = 10 -- เริ่มต้นที่ Normal Map 21: Cursed City
 local selectedAscIndex = 21   -- เริ่มต้นที่ Asc 21: Ashborn+1
 local farmFilterIndex = 1     -- All Mobs
+local ENKY_MultiMaps    = { normal = {}, tower = {} }
+local ENKY_MultiPresets = {}
+local ENKY_MultiSpeeds  = {}
+local ENKY_MultiFarm    = {}
+local ENKY_speedCursor  = 0
+local ENKY_farmFast     = true
 local ATTACK_INTERVAL = 0.20  -- ความเร็วรอบฟันที่เสถียรที่สุด สอดคล้องกับคูลดาวน์เซิร์ฟเวอร์
 
 local FARM_FILTER_MODES = {
@@ -8393,194 +8399,6 @@ do
     for _, obj in ipairs(ScreenGui:GetDescendants()) do style(obj) end
     ScreenGui.DescendantAdded:Connect(style)
 end
-
--- ====================================================================
--- 💙 DISEÑO NUEVO: barra lateral + panel de contenido (neón azul)
--- ====================================================================
-local function chk(n, f)
-    local ok, e = pcall(f)
-    if not ok then
-        pcall(function()
-            local eg = Instance.new("ScreenGui", game:GetService("CoreGui"))
-            eg.DisplayOrder = 999999
-            local lb = Instance.new("TextLabel", eg)
-            lb.Size = UDim2.new(1, 0, 0, 70)
-            lb.Position = UDim2.new(0, 0, 0, 0)
-            lb.BackgroundColor3 = Color3.fromRGB(90, 0, 0)
-            lb.TextColor3 = Color3.new(1, 1, 1)
-            lb.TextSize = 13
-            lb.TextWrapped = true
-            lb.Text = "ENKY CHUNK " .. n .. ": " .. tostring(e)
-        end)
-    end
-end
-    local neonBlue     = Color3.fromRGB(0, 150, 255)
-    local blueDark = Color3.fromRGB(0, 70, 140)
-    local bgDeep     = Color3.fromRGB(6, 14, 30)
-    local bgPanel    = Color3.fromRGB(10, 24, 50)
-    local txtSoft    = Color3.fromRGB(185, 215, 255)
-
-    local function addStroke(obj, color, th, trans)
-        local s = obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", obj)
-        s.Color = color
-        s.Thickness = th or 1
-        s.Transparency = trans or 0.4
-        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    end
-    local function addCorner(obj, r)
-        local c = obj:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", obj)
-        c.CornerRadius = UDim.new(0, r or 8)
-    end
-chk(1, function()
-
-    -- Ventana principal
-    MainFrame.Size = UDim2.new(0, 500, 0, 360)
-    MainFrame.Position = UDim2.new(0.5, -250, 0.5, -180)
-    MainFrame.BackgroundColor3 = bgDeep
-    addCorner(MainFrame, 14)
-    addStroke(MainFrame, neonBlue, 2, 0.35)
-
-    -- Cabecera
-    Header.BackgroundColor3 = Color3.fromRGB(8, 18, 38)
-    addStroke(Header, blueDark, 1, 0.6)
-    Title.Text = "[+] ENKY HUB  ·  ARISE"
-    Title.TextColor3 = Color3.fromRGB(225, 240, 255)
-    Title.TextSize = 14
-    Title.Size = UDim2.new(1, -156, 1, 0)
-    local accentBar = Header:FindFirstChild("AccentBar")
-    if accentBar then accentBar.BackgroundColor3 = neonBlue end
-
-end)
-chk(2, function()
-    -- Barra lateral de navegación
-    TabBar.Position = UDim2.new(0, 6, 0, 38)
-    TabBar.Size = UDim2.new(0, 88, 1, -46)
-    TabBar.BackgroundColor3 = Color3.fromRGB(8, 18, 38)
-    TabBar.BackgroundTransparency = 0
-    TabBar.BorderSizePixel = 0
-    addCorner(TabBar, 12)
-    addStroke(TabBar, blueDark, 1, 0.5)
-
-    local sideLabel = Instance.new("TextLabel", TabBar)
-    sideLabel.Name = "SideLabel"
-    sideLabel.Size = UDim2.new(1, -12, 0, 20)
-    sideLabel.Position = UDim2.new(0, 6, 0, 6)
-    sideLabel.BackgroundTransparency = 1
-    sideLabel.Text = "MENÚ"
-    sideLabel.TextColor3 = neonBlue
-    sideLabel.Font = Enum.Font.GothamBold
-    sideLabel.TextSize = 10
-    sideLabel.TextXAlignment = Enum.TextXAlignment.Left
-    sideLabel.ZIndex = 2
-
-    local nav = {
-        {TabRaidBtn,    "[R]  Incursión"},
-        {TabFarmBtn,    "[F]  Granja"},
-        {TabQuirkBtn,   "[T]  Tirada"},
-        {TabSettingBtn, "[S]  Ajustes"},
-        {TabInfoBtn,    "[I]  Info"},
-    }
-    for i, item in ipairs(nav) do
-        local b = item[1]
-        b.Text = item[2]
-        b.Size = UDim2.new(1, -12, 0, 34)
-        b.Position = UDim2.new(0, 6, 0, 32 + (i - 1) * 40)
-        b.BackgroundColor3 = Color3.fromRGB(12, 26, 52)
-        b.TextColor3 = txtSoft
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 11
-        b.TextXAlignment = Enum.TextXAlignment.Left
-        b.ZIndex = 3
-        addCorner(b, 8)
-    end
-
-    -- Tarjeta de perfil (decorativa)
-    local profile = Instance.new("Frame", TabBar)
-    profile.Name = "ProfileCard"
-    profile.Size = UDim2.new(1, -12, 0, 60)
-    profile.Position = UDim2.new(0, 6, 1, -68)
-    profile.BackgroundColor3 = Color3.fromRGB(12, 28, 56)
-    profile.BorderSizePixel = 0
-    addCorner(profile, 10)
-    addStroke(profile, blueDark, 1, 0.5)
-    profile.ZIndex = 2
-
-    local avatar = Instance.new("TextLabel", profile)
-    avatar.Size = UDim2.new(0, 34, 0, 34)
-    avatar.Position = UDim2.new(0, 8, 0, 13)
-    avatar.BackgroundColor3 = neonBlue
-    avatar.Text = "[+]"
-    avatar.TextColor3 = Color3.fromRGB(5, 12, 25)
-    avatar.Font = Enum.Font.GothamBold
-    avatar.TextSize = 18
-    addCorner(avatar, 17)
-    avatar.ZIndex = 3
-
-    local profName = Instance.new("TextLabel", profile)
-    profName.Size = UDim2.new(1, -48, 0, 18)
-    profName.Position = UDim2.new(0, 46, 0, 16)
-    profName.BackgroundTransparency = 1
-    profName.Text = "ENKY HUB"
-    profName.TextColor3 = Color3.fromRGB(225, 240, 255)
-    profName.Font = Enum.Font.GothamBold
-    profName.TextSize = 11
-    profName.TextXAlignment = Enum.TextXAlignment.Left
-    profName.ZIndex = 3
-
-    local profSub = Instance.new("TextLabel", profile)
-    profSub.Size = UDim2.new(1, -48, 0, 14)
-    profSub.Position = UDim2.new(0, 46, 0, 34)
-    profSub.BackgroundTransparency = 1
-    profSub.Text = "ARISE · v3.1"
-    profSub.TextColor3 = txtSoft
-    profSub.Font = Enum.Font.Gotham
-    profSub.TextSize = 9
-    profSub.TextXAlignment = Enum.TextXAlignment.Left
-    profSub.ZIndex = 3
-
-end)
-chk(3, function()
-    -- Título del panel de contenido
-    local contentTitle = Instance.new("TextLabel", MainFrame)
-    contentTitle.Name = "ContentTitle"
-    contentTitle.Size = UDim2.new(1, -106, 0, 24)
-    contentTitle.Position = UDim2.new(0, 100, 0, 40)
-    contentTitle.BackgroundTransparency = 1
-    contentTitle.Text = "[*] Panel de control"
-    contentTitle.TextColor3 = neonBlue
-    contentTitle.Font = Enum.Font.GothamBold
-    contentTitle.TextSize = 12
-    contentTitle.TextXAlignment = Enum.TextXAlignment.Left
-    contentTitle.ZIndex = 2
-
-    -- Páginas a la derecha de la barra lateral
-    for _, page in ipairs({PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo}) do
-        page.Position = UDim2.new(0, 98, 0, 68)
-        page.Size = UDim2.new(1, -106, 1, -76)
-        page.BackgroundColor3 = bgPanel
-        page.BackgroundTransparency = 0.15
-        addCorner(page, 10)
-        addStroke(page, blueDark, 1, 0.6)
-    end
-
-    -- Modal de niveles dentro del panel
-    TierModal.Position = UDim2.new(0, 98, 0, 68)
-    TierModal.Size = UDim2.new(1, -106, 1, -76)
-    TierModal.BackgroundColor3 = bgPanel
-
-    -- Modal de rasgos, más grande y a juego
-    QuirkTargetModal.Size = UDim2.new(0, 330, 0, 290)
-    QuirkTargetModal.Position = UDim2.new(0.5, -165, 0.5, -145)
-    QuirkTargetModal.BackgroundColor3 = bgPanel
-    addStroke(QuirkTargetModal, neonBlue, 2, 0.4)
-
-end)
-chk(4, function()
-    -- Reaplicar el estado de la pestaña activa con los colores nuevos
-    switchTab(OPT.currentTab or 1)
-end)
-
-
 -- ====================================================================
 -- 🪟 ENKY UI: estructura tipo preview (sidebar + tarjetas + desplegables)
 -- ====================================================================
@@ -9336,4 +9154,112 @@ pcall(function()
     end
 
     scroll.CanvasSize = UDim2.new(0, 0, 0, 760)
+end)
+
+
+-- ====================================================================
+-- 📱 ENKY: diseño responsive para celular
+-- ====================================================================
+pcall(function()
+    local cam = Workspace and Workspace.CurrentCamera
+    local function vp()
+        return (cam and cam.ViewportSize) or Vector2.new(500, 360)
+    end
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+
+    -- guardar tamaños de texto originales una sola vez
+    if scroll then
+        for _, d in ipairs(scroll:GetDescendants()) do
+            if (d:IsA("TextLabel") or d:IsA("TextButton")) and d:GetAttribute("ENKYBaseText") == nil then
+                d:SetAttribute("ENKYBaseText", d.TextSize)
+            end
+        end
+    end
+
+    local function clampPops()
+        if not panel then return end
+        local pw = panel.AbsoluteSize.X
+        for _, pop in ipairs(panel:GetChildren()) do
+            if pop:IsA("Frame") and pop.ZIndex >= 100 then
+                local function fix()
+                    local maxX = pw - pop.Size.X.Offset - 4
+                    if pop.Position.X.Offset > maxX then
+                        pop.Position = UDim2.new(0, math.max(2, maxX),
+                            pop.Position.Y.Scale, pop.Position.Y.Offset)
+                    end
+                end
+                fix()
+                pop:GetPropertyChangedSignal("Visible"):Connect(function()
+                    if pop.Visible then pcall(fix) end
+                end)
+            end
+        end
+    end
+    clampPops()
+
+    local function apply()
+        local v = vp()
+        local w = math.min(500, v.X - 16)
+        local h = math.min(360, v.Y - 70)
+        if w < 240 then w = math.max(200, v.X - 8) end
+        if h < 200 then h = math.max(180, v.Y - 40) end
+        MainFrame.Size = UDim2.new(0, w, 0, h)
+        MainFrame.Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2)
+
+        -- cabecera: 5 botones + titulo
+        Title.Size = UDim2.new(1, -146, 1, 0)
+        if w < 380 then Title.TextSize = 11 else Title.TextSize = 13 end
+
+        -- barra lateral
+        local sw = math.max(68, math.min(96, w * 0.22))
+        TabBar.Size = UDim2.new(0, sw, 1, -46)
+        local navH = math.max(28, math.min(34, h * 0.09))
+        for _, b in ipairs(TabBar:GetChildren()) do
+            if b:IsA("TextButton") then
+                b.Size = UDim2.new(1, -10, 0, navH)
+                b.TextSize = (sw < 78) and 8 or 10
+            elseif b:IsA("TextLabel") then
+                b.TextSize = (sw < 78) and 8 or 9
+            end
+        end
+        local prof = TabBar:FindFirstChild("ProfileCard")
+        if prof then
+            prof.Size = UDim2.new(1, -10, 0, math.max(48, math.min(60, h * 0.18)))
+        end
+
+        -- panel de contenido
+        if panel then
+            panel.Position = UDim2.new(0, sw + 10, 0, 42)
+            panel.Size = UDim2.new(1, -(sw + 18), 1, -46)
+        end
+
+        -- texto proporcional (sin acumular reducciones)
+        if scroll then
+            local scale = math.min(1, w / 500)
+            for _, d in ipairs(scroll:GetDescendants()) do
+                if d:IsA("TextLabel") or d:IsA("TextButton") then
+                    local base = d:GetAttribute("ENKYBaseText")
+                    if base then d.TextSize = math.max(7, math.floor(base * scale)) end
+                end
+            end
+        end
+    end
+    apply()
+
+    -- volver a aplicar al girar la pantalla
+    if cam then
+        cam:GetPropertyChangedSignal("ViewportSize"):Connect(function() pcall(apply) end)
+    end
+
+    -- si el boton [E] vuelve al tamano fijo, lo reajustamos al celular
+    for _, b in ipairs(Header:GetChildren()) do
+        if b:IsA("TextButton") and b.Text == "[E]" then
+            b.MouseButton1Click:Connect(function()
+                task.defer(function()
+                    if MainFrame.Size.X.Offset < 600 then pcall(apply) end
+                end)
+            end)
+        end
+    end
 end)
