@@ -9279,9 +9279,12 @@ pcall(function()
         local sw = math.max(68, math.min(96, w * 0.22))
         TabBar.Size = UDim2.new(0, sw, 1, -46)
         local navH = math.max(28, math.min(34, h * 0.09))
+        local navIdx = 0
         for _, b in ipairs(TabBar:GetChildren()) do
             if b:IsA("TextButton") then
+                navIdx = navIdx + 1
                 b.Size = UDim2.new(1, -10, 0, navH)
+                b.Position = UDim2.new(0, 5, 0, 26 + (navIdx - 1) * (navH + 4))
                 b.TextSize = (sw < 78) and 8 or 10
             elseif b:IsA("TextLabel") then
                 b.TextSize = (sw < 78) and 8 or 9
