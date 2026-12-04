@@ -9430,3 +9430,115 @@ pcall(function()
         end
     end
 end)
+
+
+-- [F] ENKY: ocultar GUI vieja suelta y Skill Bug dentro de Granja
+pcall(function()
+    local panel = MainFrame:FindFirstChild("ENKY_Modern")
+    local scroll = panel and panel:FindFirstChildOfClass("ScrollingFrame")
+    if not panel or not scroll then return end
+    local pages = {}
+    for _, ch in ipairs(scroll:GetChildren()) do
+        if ch:IsA("Frame") then pages[#pages + 1] = ch end
+    end
+    local granja = pages[2]
+    if not granja then return end
+
+    -- ocultar todo lo que no sea nuestro panel, nuestro rail o la cabecera
+    local function inside(obj, root)
+        local p = obj
+        while p do
+            if p == root then return true end
+            p = p.Parent
+        end
+        return false
+    end
+    for _, child in ipairs(ScreenGui:GetChildren()) do
+        if child ~= MainFrame and child:IsA("GuiObject") then child.Visible = false end
+    end
+    for _, child in ipairs(MainFrame:GetChildren()) do
+        if child:IsA("GuiObject") and child.Name ~= "ENKY_Modern"
+            and child.Name ~= "ENKY_Rail" and child.Name ~= "Header" then
+            child.Visible = false
+        end
+    end
+
+    local neon = Color3.fromRGB(0, 160, 255)
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local r = mk(granja, "Frame", {
+        Size = UDim2.new(1, -8, 0, 86), Position = UDim2.new(0, 4, 0, 396),
+        BackgroundColor3 = Color3.fromRGB(15, 28, 52), BorderSizePixel = 0
+    })
+    mk(r, "UICorner", { CornerRadius = UDim.new(0, 8) })
+    mk(r, "UIStroke", { Color = neon, Thickness = 1, Transparency = 0.55 })
+    mk(r, "TextLabel", {
+        Size = UDim2.new(1, -44, 0, 20), Position = UDim2.new(0, 10, 0, 5),
+        BackgroundTransparency = 1, Text = "[S] Skill Bug", TextColor3 = Color3.new(1,1,1),
+        Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left
+    })
+    mk(r, "TextLabel", {
+        Size = UDim2.new(1, -44, 0, 12), Position = UDim2.new(0, 10, 0, 25),
+        BackgroundTransparency = 1, Text = "Ataque con skill bug", TextColor3 = Color3.fromRGB(185,215,255),
+        Font = Enum.Font.Gotham, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left
+    })
+    local sw = mk(r, "TextButton", {
+        Size = UDim2.new(0, 34, 0, 18), Position = UDim2.new(1, -40, 0, 6),
+        BackgroundColor3 = Color3.fromRGB(50, 62, 85), Text = "OFF",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    local function setVis(v)
+        sw.BackgroundColor3 = v and neon or Color3.fromRGB(50, 62, 85)
+        sw.Text = v and "ON" or "OFF"
+    end
+    sw.MouseButton1Click:Connect(function()
+        if not OPT.sb then return end
+        local v = not (OPT.sb.isRunning == true)
+        OPT.sb.isRunning = v
+        if v then OPT.sb.stopOtherLoops(); OPT.sb.updateVisuals(); task.spawn(OPT.sb.runLoop) else OPT.sb.stop() end
+        setVis(v)
+    end)
+
+    local objBtn = mk(r, "TextButton", {
+        Size = UDim2.new(0, 100, 0, 20), Position = UDim2.new(0, 10, 0, 46),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "[T] Objetivo",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    objBtn.MouseButton1Click:Connect(function()
+        if not OPT.sb then return end
+        local m = OPT.sb.EnemyModal
+        if not m then return end
+        if not m:GetAttribute("ENKYRaised") then
+            m:SetAttribute("ENKYRaised", true)
+            m.ZIndex = m.ZIndex + 100
+            for _, d in ipairs(m:GetDescendants()) do if d:IsA("GuiObject") then d.ZIndex = d.ZIndex + 100 end end
+        end
+        m.Visible = not m.Visible
+        if m.Visible and OPT.sb.refreshEnemyModal then pcall(OPT.sb.refreshEnemyModal) end
+    end)
+    local spdBtn = mk(r, "TextButton", {
+        Size = UDim2.new(0, 110, 0, 20), Position = UDim2.new(0, 116, 0, 46),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "[+] Velocidad",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    spdBtn.MouseButton1Click:Connect(function()
+        if not OPT.sb then return end
+        OPT.sb.speedIndex = (OPT.sb.speedIndex % #OPT.sb.speeds) + 1
+        if OPT.sb.updateVisuals then pcall(OPT.sb.updateVisuals) end
+        spdBtn.Text = "[+] " .. tostring(OPT.sb.speeds[OPT.sb.speedIndex].label)
+    end)
+
+    if OPT.sb and OPT.sb.EnemyModal then
+        local m = OPT.sb.EnemyModal
+        for _, d in ipairs(m:GetDescendants()) do
+            if d:IsA("TextButton") and d.Text:find("Cerrar") then
+                d.MouseButton1Click:Connect(function() m.Visible = false end)
+            end
+        end
+    end
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 620)
+end)
