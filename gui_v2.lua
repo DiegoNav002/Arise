@@ -8617,14 +8617,15 @@ local okClean, errClean = pcall(function()
         switch(r, d[2], d[3], 18)
     end
     local sbR = row(sS, "Skill Bug", "Ataque con skill bug")
-    switch(sbR, function() return SB.isRunning==true end, function(v)
-        SB.isRunning=v
-        if v then SB.stopOtherLoops(); SB.updateVisuals(); task.spawn(SB.runLoop) else SB.stop() end
+    switch(sbR, function() return OPT.sb and OPT.sb.isRunning==true end, function(v)
+        if not OPT.sb then return end
+        OPT.sb.isRunning=v
+        if v then OPT.sb.stopOtherLoops(); OPT.sb.updateVisuals(); task.spawn(OPT.sb.runLoop) else OPT.sb.stop() end
     end, 6)
     local sbp = mk(sbR, "TextButton", { Size=UDim2.new(0,90,0,18), Position=UDim2.new(0,10,0,38), BackgroundColor3=blue, Text="[T] Objetivo ▾", TextColor3=white, Font=Enum.Font.GothamBold, TextSize=8 })
-    sbp.MouseButton1Click:Connect(function() raise(SB.EnemyModal); SB.EnemyModal.Visible=not SB.EnemyModal.Visible; if SB.EnemyModal.Visible and SB.refreshEnemyModal then pcall(SB.refreshEnemyModal) end end)
+    sbp.MouseButton1Click:Connect(function() if not OPT.sb then return end; raise(OPT.sb.EnemyModal); OPT.sb.EnemyModal.Visible=not OPT.sb.EnemyModal.Visible; if OPT.sb.EnemyModal.Visible and OPT.sb.refreshEnemyModal then pcall(OPT.sb.refreshEnemyModal) end end)
     local sbs = mk(sbR, "TextButton", { Size=UDim2.new(0,105,0,18), Position=UDim2.new(0,105,0,38), BackgroundColor3=blue, Text="[+] Velocidad ▾", TextColor3=white, Font=Enum.Font.GothamBold, TextSize=8 })
-    sbs.MouseButton1Click:Connect(function() SB.speedIndex=(SB.speedIndex % #SB.speeds)+1; if SB.updateVisuals then pcall(SB.updateVisuals) end; sbs.Text="[+] "..tostring(SB.speeds[SB.speedIndex].label) end)
+    sbs.MouseButton1Click:Connect(function() if not OPT.sb then return end; OPT.sb.speedIndex=(OPT.sb.speedIndex % #OPT.sb.speeds)+1; if OPT.sb.updateVisuals then pcall(OPT.sb.updateVisuals) end; sbs.Text="[+] "..tostring(OPT.sb.speeds[OPT.sb.speedIndex].label) end)
     local ncR = row(sS, "NoClip", "Sin colisiones")
     local ncSaved, ncConn = {}, nil
     local function ncStop()
