@@ -8610,3 +8610,34 @@ pcall(function()
         if OPT.sb.ToggleBtn then OPT.sb.ToggleBtn.Position = UDim2.new(0, 0, 0, 228) end
     end
 end)
+
+
+-- ENKY: minimizar contrae la ventana y restaurar la devuelve completa
+pcall(function()
+    local W, H = 460, 330
+    local function collapse()
+        MainFrame.Size = UDim2.new(0, W, 0, 28)
+        TabBar.Visible = false
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do
+            p.Visible = false
+        end
+    end
+    local function restore()
+        MainFrame.Size = UDim2.new(0, W, 0, H)
+        MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
+        TabBar.Visible = true
+        if switchTab then pcall(switchTab, OPT.currentTab or 1) end
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if OPT.MinimizeBtn.Text == "+" then
+                    pcall(restore)
+                else
+                    pcall(collapse)
+                end
+            end)
+        end)
+    end
+end)
