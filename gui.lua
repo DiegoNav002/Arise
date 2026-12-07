@@ -8338,7 +8338,7 @@ local okStyle, errStyle = pcall(function()
     -- Cabecera
     Header.BackgroundColor3 = bg2
     Header.Size = UDim2.new(1, 0, 0, 28)
-    Title.Text = "ENKY HUB VERSION 3.1"
+    Title.Text = "ENKY HUB"
     Title.TextColor3 = white
     Title.Font = Enum.Font.GothamBold
     Title.TextSize = 12
@@ -8413,3 +8413,134 @@ if not okStyle then
         lb.Text = "ENKY STYLE ERROR: " .. tostring(errStyle)
     end)
 end
+
+
+-- ENKY: tamano compacto y restauracion correcta tras minimizar
+pcall(function()
+    local W, H = 460, 330
+    local function applySize()
+        MainFrame.Size = UDim2.new(0, W, 0, H)
+        MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
+    end
+    applySize()
+    for _, child in ipairs(Header:GetChildren()) do
+        if child:IsA("TextButton") and (child.Text == "-" or child.Text == "+") then
+            child.MouseButton1Click:Connect(function()
+                task.defer(function() pcall(applySize) end)
+            end)
+        end
+    end
+end)
+
+
+-- ====================================================================
+-- ENKY HUB: acabado futurista (solo apariencia)
+-- ====================================================================
+pcall(function()
+    local cyan   = Color3.fromRGB(0, 229, 255)
+    local purple = Color3.fromRGB(130, 92, 255)
+    local white  = Color3.fromRGB(235, 245, 255)
+    local muted  = Color3.fromRGB(150, 170, 195)
+
+    local function corner(obj, r)
+        if not obj:FindFirstChildOfClass("UICorner") then
+            local c = Instance.new("UICorner", obj)
+            c.CornerRadius = UDim.new(0, r or 6)
+        end
+    end
+    local function stroke(obj, color, th, trans)
+        local s = obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", obj)
+        s.Color = color
+        s.Thickness = th
+        s.Transparency = trans
+    end
+
+    -- Ventana con degradado y borde neon
+    MainFrame.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+    corner(MainFrame, 8)
+    stroke(MainFrame, cyan, 1.5, 0.45)
+    local grad = MainFrame:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient", MainFrame)
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 20, 38)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 8, 16))
+    })
+    grad.Rotation = 35
+
+    -- Cabecera con linea de acento
+    Header.BackgroundColor3 = Color3.fromRGB(9, 13, 24)
+    local line = Header:FindFirstChild("ENKYLine") or Instance.new("Frame", Header)
+    line.Name = "ENKYLine"
+    line.Size = UDim2.new(1, 0, 0, 2)
+    line.Position = UDim2.new(0, 0, 1, -2)
+    line.BackgroundColor3 = cyan
+    line.BorderSizePixel = 0
+    Title.Text = "ENKY HUB"
+    Title.TextColor3 = white
+    Title.Font = Enum.Font.GothamBold
+    Title.TextSize = 12
+    stroke(Title, cyan, 1, 0.8)
+    for _, child in ipairs(Header:GetChildren()) do
+        if child:IsA("TextButton") then
+            child.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+            child.TextColor3 = cyan
+            corner(child, 4)
+            stroke(child, cyan, 1, 0.7)
+        end
+    end
+
+    -- Menu lateral
+    TabBar.BackgroundColor3 = Color3.fromRGB(8, 12, 22)
+    stroke(TabBar, Color3.fromRGB(40, 80, 120), 1, 0.6)
+    local tag = TabBar:FindFirstChild("ENKYTag") or Instance.new("TextLabel", TabBar)
+    tag.Name = "ENKYTag"
+    tag.Size = UDim2.new(1, -10, 0, 14)
+    tag.Position = UDim2.new(0, 5, 0, 2)
+    tag.BackgroundTransparency = 1
+    tag.Text = "// ENKY SYSTEM"
+    tag.TextColor3 = purple
+    tag.Font = Enum.Font.GothamBold
+    tag.TextSize = 8
+    tag.TextXAlignment = Enum.TextXAlignment.Left
+
+    local navs = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    for i, b in ipairs(navs) do
+        b.Position = UDim2.new(0, 6, 0, 18 + (i - 1) * 42)
+        b.BackgroundColor3 = Color3.fromRGB(16, 24, 42)
+        b.TextColor3 = muted
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 10
+        corner(b, 6)
+        stroke(b, Color3.fromRGB(40, 90, 140), 1, 0.7)
+    end
+
+    local bar = TabBar:FindFirstChild("ENKYActiveBar") or Instance.new("Frame", TabBar)
+    bar.Name = "ENKYActiveBar"
+    bar.Size = UDim2.new(0, 3, 0, 28)
+    bar.Position = UDim2.new(0, 6, 0, 25)
+    bar.BackgroundColor3 = cyan
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 10
+    for i, b in ipairs(navs) do
+        b.MouseButton1Click:Connect(function()
+            bar.Position = UDim2.new(0, 6, 0, 25 + (i - 1) * 42)
+        end)
+    end
+
+    -- Paginas y botones
+    for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do
+        p.BackgroundColor3 = Color3.fromRGB(11, 17, 30)
+        stroke(p, Color3.fromRGB(30, 70, 110), 1, 0.65)
+        corner(p, 6)
+        if p:IsA("ScrollingFrame") then p.ScrollBarImageColor3 = cyan end
+        for _, obj in ipairs(p:GetDescendants()) do
+            if obj:IsA("TextButton") then
+                corner(obj, 5)
+                stroke(obj, Color3.fromRGB(40, 90, 140), 1, 0.75)
+                obj.TextColor3 = white
+                if obj.TextSize > 10 then obj.TextSize = 10 end
+            elseif obj:IsA("TextLabel") then
+                obj.TextColor3 = muted
+            end
+        end
+    end
+end)
