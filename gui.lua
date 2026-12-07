@@ -133,6 +133,7 @@ local OPT = {
         isRunning = false,
         lock1Guid = nil,
         lock1Name = nil,
+        lockedNames = {},
         speedIndex = 1,
         speeds = {
             { label = "Fast (0.12s)", delay = 0.12 },
@@ -6764,8 +6765,13 @@ do
 
     function SB.updateVisuals()
         if SB.Lock1Btn then
-            if SB.lock1Name then
-                SB.Lock1Btn.Text = "🎯 Objetivo: " .. tostring(SB.lock1Name)
+            local names = {}
+            for name, on in pairs(SB.lockedNames) do
+                if on then table.insert(names, name) end
+            end
+            if #names > 0 then
+                table.sort(names)
+                SB.Lock1Btn.Text = "🎯 Objetivos (" .. #names .. "): " .. table.concat(names, ", ")
                 SB.Lock1Btn.TextColor3 = Color3.fromRGB(130, 255, 165)
                 SB.Lock1Btn.BackgroundColor3 = Color3.fromRGB(30, 55, 42)
             else
@@ -6904,7 +6910,7 @@ do
         end
 
         for idx, enemy in ipairs(enemies) do
-            local isSelected = (SB.lock1Guid == enemy.guid)
+            local isSelected = (SB.lockedNames[tostring(enemy.name)] == true)
 
             local row = Instance.new("TextButton")
             row.Size = UDim2.new(1, -6, 0, rowH)
@@ -6931,13 +6937,16 @@ do
             lbl.Parent = row
 
             row.MouseButton1Click:Connect(function()
-                SB.lock1Guid = enemy.guid
-                SB.lock1Name = enemy.name
-                SB.updateVisuals()
-                if SB.EnemyModal then SB.EnemyModal.Visible = false end
-                if SB.StatusLabel then
-                    SB.StatusLabel.Text = string.format("🎯 Objetivo fijado: %s (%.0fm)", tostring(enemy.name), enemy.dist or 0)
+                local key = tostring(enemy.name)
+                if SB.lockedNames[key] then
+                    SB.lockedNames[key] = nil
+                else
+                    SB.lockedNames[key] = true
                 end
+                SB.updateVisuals()
+                row.BackgroundColor3 = SB.lockedNames[key] and Color3.fromRGB(35, 62, 46) or Color3.fromRGB(24, 24, 30)
+                lbl.Text = ((SB.lockedNames[key] and "[OK] " or string.format("%d. ", idx)) .. tostring(enemy.name) .. " [" .. tostring(math.floor(enemy.dist or 0)) .. "m] | HP: " .. SB.formatNum(enemy.hp))
+                lbl.TextColor3 = SB.lockedNames[key] and Color3.fromRGB(130, 255, 165) or Color3.fromRGB(225, 230, 240)
             end)
         end
 
@@ -7215,16 +7224,20 @@ do
         end
 
         local t1 = nil
-        if SB.lock1Guid or SB.lock1Name then
-            local found, respawned = SB.findMatchingEnemy(enemies, SB.lock1Guid, SB.lock1Name, nil)
-            if not found then
-                return nil, nil, "Esperando objetivo: " .. tostring(SB.lock1Name or "?")
+        local wanted = {}
+        for name, on in pairs(SB.lockedNames) do if on then table.insert(wanted, name) end end
+        if #wanted > 0 then
+            for _, name in ipairs(wanted) do
+                for _, e in ipairs(enemies) do
+                    if tostring(e.name) == name then t1 = e; break end
+                end
+                if t1 then break end
             end
-            if respawned then
-                SB.lock1Guid = found.guid
-                SB.updateVisuals()
+            if not t1 then
+                return nil, nil, "Esperando objetivos fijados..."
             end
-            t1 = found
+            SB.lock1Guid = t1.guid
+            SB.lock1Name = t1.name
         else
             if bossPriorityEnabled then
                 for _, e in ipairs(enemies) do
@@ -7416,6 +7429,7 @@ do
     if SB.ModalAutoBtn then
         SB.ModalAutoBtn.MouseButton1Click:Connect(function()
             SB.lock1Guid, SB.lock1Name = nil, nil
+            SB.lockedNames = {}
             SB.updateVisuals()
             if SB.EnemyModal then SB.EnemyModal.Visible = false end
             if SB.StatusLabel then SB.StatusLabel.Text = "🎯 Objetivo: Auto (más cercano)" end
@@ -8543,4 +8557,18 @@ pcall(function()
             end
         end
     end
+end)
+
+
+-- ENKY: titulo de la seccion de farmeo sobre Skill Bug
+pcall(function()
+    local hdr = Instance.new("TextLabel", PageFarm)
+    hdr.Size = UDim2.new(1, -6, 0, 16)
+    hdr.Position = UDim2.new(0, 0, 0, 108)
+    hdr.BackgroundTransparency = 1
+    hdr.Text = "[F] FARMEO"
+    hdr.TextColor3 = Color3.fromRGB(255, 205, 95)
+    hdr.Font = Enum.Font.GothamBold
+    hdr.TextSize = 10
+    hdr.TextXAlignment = Enum.TextXAlignment.Left
 end)
