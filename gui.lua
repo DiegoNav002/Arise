@@ -8633,9 +8633,9 @@ pcall(function()
         OPT.MinimizeBtn.MouseButton1Click:Connect(function()
             task.defer(function()
                 if OPT.MinimizeBtn.Text == "+" then
-                    pcall(restore)
-                else
                     pcall(collapse)
+                else
+                    pcall(restore)
                 end
             end)
         end)
