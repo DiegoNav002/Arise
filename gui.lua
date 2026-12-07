@@ -8935,15 +8935,42 @@ local okPots, errPots = pcall(function()
             BorderSizePixel = 0, Visible = false, ZIndex = 5
         })
         mk2(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+        local st0 = mk2(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+        st0.Thickness = 1
+        st0.Transparency = 0.65
         mk2(page, "TextLabel", {
             Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
             BackgroundTransparency = 1, Text = "[P] POCIONES",
             TextColor3 = Color3.fromRGB(0, 229, 255), Font = Enum.Font.GothamBold,
             TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
         })
+        mk2(page, "TextLabel", {
+            Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
+            BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
+            TextColor3 = Color3.fromRGB(150, 170, 195), Font = Enum.Font.Gotham,
+            TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left
+        })
+
+        local timesList = { 1, 2, 5, 10 }
+        local ti = 1
+        local timesBtn = mk2(page, "TextButton", {
+            Size = UDim2.new(0, 100, 0, 22), Position = UDim2.new(1, -110, 0, 8),
+            BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Veces: 1 ▾",
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8
+        })
+        mk2(timesBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+        timesBtn.MouseButton1Click:Connect(function()
+            ti = (ti % #timesList) + 1
+            timesBtn.Text = "Veces: " .. timesList[ti] .. " ▾"
+        end)
+
         local pots2 = {
-            { 10047, "Suerte V1" }, { 10048, "Dano V1" }, { 10049, "Oro V1" },
-            { 10050, "Suerte V2" }, { 10051, "Dano V2" }, { 10052, "Oro V2" }
+            { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
+            { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
+            { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
+            { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
+            { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
+            { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
         }
         local unpackFn = unpack or table.unpack
         for i, pot in ipairs(pots2) do
@@ -8952,22 +8979,40 @@ local okPots, errPots = pcall(function()
             local b = mk2(page, "TextButton", {
                 Size = UDim2.new(0.47, -4, 0, 56),
                 Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
-                BackgroundColor3 = Color3.fromRGB(40, 60, 100), Text = "[P]\n" .. pot[2],
+                BackgroundColor3 = pot[3], Text = "[P]\n" .. pot[2],
                 TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold,
                 TextSize = 9, TextWrapped = true
             })
             mk2(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
             b.MouseButton1Click:Connect(function()
+                local n = timesList[ti]
                 task.spawn(function()
-                    pcall(function()
-                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
-                    end)
+                    for k = 1, n do
+                        pcall(function()
+                            ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
+                        end)
+                        if k < n then task.wait(0.12) end
+                    end
                 end)
-                b.Text = "[OK]\n" .. pot[2]
+                b.Text = "[OK] x" .. n .. "\n" .. pot[2]
                 task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. pot[2] end end)
             end)
         end
     end
+
+    -- ZIndex: los hijos deben quedar por encima del fondo, si no se ve todo negro
+    pcall(function()
+        page.ZIndex = 5
+        if not page:FindFirstChildOfClass("UIStroke") then
+            local st = Instance.new("UIStroke", page)
+            st.Color = Color3.fromRGB(30, 70, 110)
+            st.Thickness = 1
+            st.Transparency = 0.65
+        end
+        for _, o in ipairs(page:GetDescendants()) do
+            if o:IsA("GuiObject") then o.ZIndex = 6 end
+        end
+    end)
 
     local oldPages2 = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
     nav.MouseButton1Click:Connect(function()
