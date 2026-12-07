@@ -8438,13 +8438,6 @@ pcall(function()
         MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
     end
     applySize()
-    for _, child in ipairs(Header:GetChildren()) do
-        if child:IsA("TextButton") and (child.Text == "-" or child.Text == "+") then
-            child.MouseButton1Click:Connect(function()
-                task.defer(function() pcall(applySize) end)
-            end)
-        end
-    end
 end)
 
 
@@ -8583,11 +8576,6 @@ pcall(function()
         MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
     end
     applySize()
-    if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
-            task.defer(function() pcall(applySize) end)
-        end)
-    end
 
     -- titulo de Farmeo arriba del boton de farmeo, mismo estilo que Skill Bug
     for _, child in ipairs(PageFarm:GetChildren()) do
@@ -8626,16 +8614,19 @@ pcall(function()
         MainFrame.Size = UDim2.new(0, W, 0, H)
         MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
         TabBar.Visible = true
-        if switchTab then pcall(switchTab, OPT.currentTab or 1) end
+        local idx = OPT.currentTab or 1
+        for j, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do
+            p.Visible = (j == idx)
+        end
     end
 
     if OPT.MinimizeBtn then
         OPT.MinimizeBtn.MouseButton1Click:Connect(function()
             task.defer(function()
                 if OPT.MinimizeBtn.Text == "+" then
-                    pcall(collapse)
-                else
                     pcall(restore)
+                else
+                    pcall(collapse)
                 end
             end)
         end)
