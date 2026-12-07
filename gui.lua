@@ -6871,13 +6871,15 @@ do
             local hrp = getRootPart()
             origin = hrp and hrp.Position or Vector3.zero
         end
+        local inRange = {}
         for _, e in ipairs(list) do
             e.dist = e.pos and (e.pos - origin).Magnitude or 99999
+            if e.dist <= 2000 then table.insert(inRange, e) end
         end
-        table.sort(list, function(a, b)
+        table.sort(inRange, function(a, b)
             return a.dist < b.dist
         end)
-        return list
+        return inRange
     end
 
     function SB.refreshEnemyModal()
@@ -7225,13 +7227,12 @@ do
 
         local t1 = nil
         local wanted = {}
-        for name, on in pairs(SB.lockedNames) do if on then table.insert(wanted, name) end end
-        if #wanted > 0 then
-            for _, name in ipairs(wanted) do
-                for _, e in ipairs(enemies) do
-                    if tostring(e.name) == name then t1 = e; break end
-                end
-                if t1 then break end
+        for name, on in pairs(SB.lockedNames) do if on then wanted[name] = true end end
+        if next(wanted) ~= nil then
+            -- los enemigos ya vienen ordenados por distancia: elegir el mas cercano
+            -- entre todos los nombres marcados (y luego seguir con el siguiente)
+            for _, e in ipairs(enemies) do
+                if wanted[tostring(e.name)] then t1 = e; break end
             end
             if not t1 then
                 return nil, nil, "Esperando objetivos fijados..."
@@ -8571,4 +8572,41 @@ pcall(function()
     hdr.Font = Enum.Font.GothamBold
     hdr.TextSize = 10
     hdr.TextXAlignment = Enum.TextXAlignment.Left
+end)
+
+
+-- ENKY: arreglos finales de tamano, titulo y posiciones
+pcall(function()
+    local W, H = 460, 330
+    local function applySize()
+        MainFrame.Size = UDim2.new(0, W, 0, H)
+        MainFrame.Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2)
+    end
+    applySize()
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function() pcall(applySize) end)
+        end)
+    end
+
+    -- titulo de Farmeo arriba del boton de farmeo, mismo estilo que Skill Bug
+    for _, child in ipairs(PageFarm:GetChildren()) do
+        if child:IsA("TextLabel") and tostring(child.Text):find("FARMEO") then
+            child.Position = UDim2.new(0, 0, 0, 76)
+            child.TextColor3 = Color3.fromRGB(255, 205, 95)
+            child.Font = Enum.Font.GothamBold
+            child.TextSize = 10
+        elseif child:IsA("Frame") and child.Position.Y.Offset == 124 then
+            child.Position = UDim2.new(0, 0, 0, 134)
+        elseif child:IsA("TextLabel") and tostring(child.Text):find("Skill Bug") then
+            child.Position = UDim2.new(0, 0, 0, 138)
+        end
+    end
+    ToggleFarmBtn.Position = UDim2.new(0, 0, 0, 92)
+    if OPT.sb then
+        if OPT.sb.Lock1Btn then OPT.sb.Lock1Btn.Position = UDim2.new(0, 0, 0, 157) end
+        if OPT.sb.SpeedBtn then OPT.sb.SpeedBtn.Position = UDim2.new(0, 0, 0, 185) end
+        if OPT.sb.StatusLabel then OPT.sb.StatusLabel.Position = UDim2.new(0, 0, 0, 210) end
+        if OPT.sb.ToggleBtn then OPT.sb.ToggleBtn.Position = UDim2.new(0, 0, 0, 228) end
+    end
 end)
