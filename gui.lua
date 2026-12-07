@@ -253,6 +253,7 @@ local raidTypeIndex = 1       -- 1 = ⚔️ Normal Raid, 2 = 🗼 Ascension Towe
 local selectedNormalIndex = 10 -- เริ่มต้นที่ Normal Map 21: Cursed City
 local selectedAscIndex = 21   -- เริ่มต้นที่ Asc 21: Ashborn+1
 local farmFilterIndex = 1     -- All Mobs
+local ENKY_farmRange = 2000   -- distancia manual de ataque del farmeo
 local ATTACK_INTERVAL = 0.20  -- ความเร็วรอบฟันที่เสถียรที่สุด สอดคล้องกับคูลดาวน์เซิร์ฟเวอร์
 
 local FARM_FILTER_MODES = {
@@ -6509,7 +6510,11 @@ local function autoFarmMapLoop()
                     match = true
                 end
 
-                if match then
+                local farEnough = true
+                if enemy.pos and hrp.Position then
+                    farEnough = (enemy.pos - hrp.Position).Magnitude <= (ENKY_farmRange or 2000)
+                end
+                if match and farEnough then
                     table.insert(candidates, enemy)
                     candidateByGuid[enemy.guid] = enemy
                     currentAliveGuids[enemy.guid] = true
@@ -8659,5 +8664,184 @@ pcall(function()
         idx = (idx % #ranges) + 1
         OPT.sb.range = ranges[idx]
         btn.Text = "[R] Rango: " .. ranges[idx] .. " ▾"
+    end)
+end)
+
+
+-- ENKY: selector manual de distancia de ataque del farmeo
+pcall(function()
+    local ranges = { 500, 1000, 2000 }
+    local idx = 3
+    for i, v in ipairs(ranges) do if ENKY_farmRange == v then idx = i end end
+    ENKY_farmRange = ranges[idx]
+
+    local btn = Instance.new("TextButton", PageFarm)
+    btn.Size = UDim2.new(0.48, -6, 0, 22)
+    btn.Position = UDim2.new(0.5, 0, 0, 30)
+    btn.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
+    btn.Text = "[D] Dist: " .. ranges[idx] .. " ▾"
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 9
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+    btn.MouseButton1Click:Connect(function()
+        idx = (idx % #ranges) + 1
+        ENKY_farmRange = ranges[idx]
+        btn.Text = "[D] Dist: " .. ranges[idx] .. " ▾"
+    end)
+end)
+
+
+-- [P] ENKY: apartado de pociones (PotionMerge, 5 materiales = 1 pucion)
+pcall(function()
+    local neon  = Color3.fromRGB(0, 229, 255)
+    local cardC = Color3.fromRGB(16, 26, 46)
+    local white = Color3.new(1, 1, 1)
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local page = mk(MainFrame, "Frame", {
+        Name = "ENKY_PotionsPage", Size = UDim2.new(1, -156, 1, -40),
+        Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+        BorderSizePixel = 0, Visible = false, ZIndex = 5
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    mk(page, "UIStroke", { Color3.fromRGB(30, 70, 110), Thickness = 1, Transparency = 0.65 })
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
+        BackgroundTransparency = 1, Text = "[P] POCIONES", TextColor3 = neon,
+        Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
+        BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
+        TextColor3 = Color3.fromRGB(150, 170, 195), Font = Enum.Font.Gotham,
+        TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left
+    })
+
+    local timesList = { 1, 2, 5, 10 }
+    local ti = 1
+    local timesBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0, 100, 0, 22), Position = UDim2.new(1, -110, 0, 8),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Veces: 1 ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    mk(timesBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    timesBtn.MouseButton1Click:Connect(function()
+        ti = (ti % #timesList) + 1
+        timesBtn.Text = "Veces: " .. timesList[ti] .. " ▾"
+    end)
+
+    local pots = {
+        { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
+        { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
+        { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
+        { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
+        { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
+        { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
+    }
+    local unpackFn = unpack or table.unpack
+    for i, p in ipairs(pots) do
+        local col = (i - 1) % 2
+        local row = math.floor((i - 1) / 2)
+        local b = mk(page, "TextButton", {
+            Size = UDim2.new(0.47, -4, 0, 56),
+            Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
+            BackgroundColor3 = p[3], Text = "[P]\n" .. p[2],
+            TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9,
+            TextWrapped = true
+        })
+        mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
+        b.MouseButton1Click:Connect(function()
+            local n = timesList[ti]
+            task.spawn(function()
+                for k = 1, n do
+                    pcall(function()
+                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = 5 } }))
+                    end)
+                    if k < n then task.wait(0.12) end
+                end
+            end)
+            b.Text = "[OK] x" .. n .. "\n" .. p[2]
+            task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. p[2] end end)
+        end)
+    end
+
+    local navBtn = mk(TabBar, "TextButton", {
+        Size = UDim2.new(1, -12, 0, 34), Position = UDim2.new(0, 6, 0, 220),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[P] Pociones",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10
+    })
+    mk(navBtn, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local oldPages = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
+    navBtn.MouseButton1Click:Connect(function()
+        for _, p in ipairs(oldPages) do p.Visible = false end
+        page.Visible = true
+    end)
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+end)
+
+
+-- ENKY: boton de NoClip
+pcall(function()
+    local cyan = Color3.fromRGB(0, 229, 255)
+    local btn = Instance.new("TextButton", PageSettings)
+    btn.Size = UDim2.new(1, -12, 0, 30)
+    btn.Position = UDim2.new(0, 6, 0, 300)
+    btn.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+    btn.Text = "NOCLIP: OFF"
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(40, 90, 140)
+    st.Thickness = 1
+    st.Transparency = 0.7
+
+    local on = false
+    local saved = {}
+    local conn = nil
+    local function stop()
+        if conn then conn:Disconnect(); conn = nil end
+        for part, state in pairs(saved) do
+            pcall(function() if part.Parent then part.CanCollide = state end end)
+        end
+        saved = {}
+    end
+    local function start()
+        stop()
+        conn = RunService.RenderStepped:Connect(function()
+            pcall(function()
+                local ch = LocalPlayer and LocalPlayer.Character
+                if not ch then return end
+                for _, part in ipairs(ch:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if saved[part] == nil then saved[part] = part.CanCollide end
+                        part.CanCollide = false
+                    end
+                end
+            end)
+        end)
+    end
+    btn.MouseButton1Click:Connect(function()
+        on = not on
+        if on then
+            start()
+            btn.BackgroundColor3 = Color3.fromRGB(0, 130, 170)
+            btn.Text = "NOCLIP: ON"
+            btn.TextColor3 = cyan
+        else
+            stop()
+            btn.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+            btn.Text = "NOCLIP: OFF"
+            btn.TextColor3 = Color3.new(1, 1, 1)
+        end
     end)
 end)
