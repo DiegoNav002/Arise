@@ -8879,3 +8879,120 @@ pcall(function()
         end
     end)
 end)
+
+
+-- ============================================================
+-- ENKY: bloque FINAL de pociones (independiente, con diagnostico)
+-- ============================================================
+local okPots, errPots = pcall(function()
+    local function mk2(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local function showError(msg)
+        pcall(function()
+            local lb = TabBar:FindFirstChild("ENKY_PotionsError")
+                or mk2(TabBar, "TextLabel", {
+                    Name = "ENKY_PotionsError",
+                    Size = UDim2.new(1, -12, 0, 60),
+                    Position = UDim2.new(0, 6, 1, -64),
+                    BackgroundColor3 = Color3.fromRGB(70, 10, 10),
+                    TextColor3 = Color3.new(1, 1, 1),
+                    Font = Enum.Font.Gotham, TextSize = 8, TextWrapped = true, ZIndex = 20
+                })
+            lb.Text = "P ERROR: " .. tostring(msg)
+        end)
+    end
+
+    -- Reacomodar los 6 botones del menu por si otro bloque los movio
+    local base = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    for i, b in ipairs(base) do
+        b.Size = UDim2.new(1, -12, 0, 30)
+        b.Position = UDim2.new(0, 6, 0, 8 + (i - 1) * 34)
+    end
+
+    local nav = TabBar:FindFirstChild("ENKY_PotionsNav")
+    if not nav then
+        nav = mk2(TabBar, "TextButton", {
+            Name = "ENKY_PotionsNav",
+            Size = UDim2.new(1, -12, 0, 30),
+            Position = UDim2.new(0, 6, 0, 8 + #base * 34),
+            BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[P] Pociones",
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
+        })
+        mk2(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    end
+    nav.Visible = true
+    nav.ZIndex = 6
+
+    local page = MainFrame:FindFirstChild("ENKY_PotionsPage")
+    if not page then
+        page = mk2(MainFrame, "Frame", {
+            Name = "ENKY_PotionsPage", Size = UDim2.new(1, -156, 1, -40),
+            Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+            BorderSizePixel = 0, Visible = false, ZIndex = 5
+        })
+        mk2(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+        mk2(page, "TextLabel", {
+            Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
+            BackgroundTransparency = 1, Text = "[P] POCIONES",
+            TextColor3 = Color3.fromRGB(0, 229, 255), Font = Enum.Font.GothamBold,
+            TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
+        })
+        local pots2 = {
+            { 10047, "Suerte V1" }, { 10048, "Dano V1" }, { 10049, "Oro V1" },
+            { 10050, "Suerte V2" }, { 10051, "Dano V2" }, { 10052, "Oro V2" }
+        }
+        local unpackFn = unpack or table.unpack
+        for i, pot in ipairs(pots2) do
+            local col = (i - 1) % 2
+            local row = math.floor((i - 1) / 2)
+            local b = mk2(page, "TextButton", {
+                Size = UDim2.new(0.47, -4, 0, 56),
+                Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
+                BackgroundColor3 = Color3.fromRGB(40, 60, 100), Text = "[P]\n" .. pot[2],
+                TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold,
+                TextSize = 9, TextWrapped = true
+            })
+            mk2(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
+            b.MouseButton1Click:Connect(function()
+                task.spawn(function()
+                    pcall(function()
+                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
+                    end)
+                end)
+                b.Text = "[OK]\n" .. pot[2]
+                task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. pot[2] end end)
+            end)
+        end
+    end
+
+    local oldPages2 = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
+    nav.MouseButton1Click:Connect(function()
+        pcall(function()
+            for _, p in ipairs(oldPages2) do p.Visible = false end
+            page.Visible = true
+            OPT.currentTab = 6
+        end)
+    end)
+    for _, b in ipairs(base) do
+        b.MouseButton1Click:Connect(function() pcall(function() page.Visible = false end) end)
+    end
+end)
+if not okPots then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Name = "ENKY_PotionsError"
+        lb.Size = UDim2.new(1, -12, 0, 60)
+        lb.Position = UDim2.new(0, 6, 1, -64)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "P ERROR: " .. tostring(errPots)
+        lb.ZIndex = 20
+    end)
+end
