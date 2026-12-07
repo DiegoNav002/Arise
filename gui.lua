@@ -8771,19 +8771,53 @@ pcall(function()
         end)
     end
 
+    -- Acomodar los 6 botones del menu lateral para que el de pociones
+    -- nunca quede fuera del area visible (funciona con cualquier tamano).
+    local baseNavs = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    local function navPos(i) return UDim2.new(0, 6, 0, 8 + (i - 1) * 34) end
+    for i, b in ipairs(baseNavs) do
+        b.Size = UDim2.new(1, -12, 0, 30)
+        b.Position = navPos(i)
+    end
+
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    local function moveBar(i)
+        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + (i - 1) * 34) end
+    end
+    for i, b in ipairs(baseNavs) do
+        b.MouseButton1Click:Connect(function()
+            moveBar(i)
+            page.Visible = false
+        end)
+    end
+
     local navBtn = mk(TabBar, "TextButton", {
-        Size = UDim2.new(1, -12, 0, 34), Position = UDim2.new(0, 6, 0, 220),
+        Name = "ENKY_PotionsNav",
+        Size = UDim2.new(1, -12, 0, 30), Position = navPos(6),
         BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[P] Pociones",
-        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10,
+        ZIndex = 6
     })
     mk(navBtn, "UICorner", { CornerRadius = UDim.new(0, 6) })
     local oldPages = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
     navBtn.MouseButton1Click:Connect(function()
         for _, p in ipairs(oldPages) do p.Visible = false end
         page.Visible = true
+        OPT.currentTab = 6
+        moveBar(6)
     end)
-    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
-        b.MouseButton1Click:Connect(function() page.Visible = false end)
+
+    -- Que se minimice y restaure como las demas pestañas
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 6 then
+                    page.Visible = true
+                end
+            end)
+        end)
     end
 end)
 
