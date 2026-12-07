@@ -6874,7 +6874,7 @@ do
         local inRange = {}
         for _, e in ipairs(list) do
             e.dist = e.pos and (e.pos - origin).Magnitude or 99999
-            if e.dist <= 2000 then table.insert(inRange, e) end
+            if e.dist <= (OPT.sb.range or 2000) then table.insert(inRange, e) end
         end
         table.sort(inRange, function(a, b)
             return a.dist < b.dist
@@ -8631,4 +8631,33 @@ pcall(function()
             end)
         end)
     end
+end)
+
+
+-- ENKY: selector de rango del Skill Bug (500 / 1000 / 2000)
+pcall(function()
+    local ranges = { 500, 1000, 2000 }
+    local idx = 3
+    if OPT.sb.range == 1000 then idx = 2 elseif OPT.sb.range == 500 then idx = 1 end
+    OPT.sb.range = ranges[idx]
+
+    if OPT.sb.SpeedBtn then
+        OPT.sb.SpeedBtn.Size = UDim2.new(0.48, -6, 0, 22)
+        OPT.sb.SpeedBtn.Position = UDim2.new(0, 0, 0, 185)
+    end
+
+    local btn = Instance.new("TextButton", PageFarm)
+    btn.Size = UDim2.new(0.48, -6, 0, 22)
+    btn.Position = UDim2.new(0.5, 0, 0, 185)
+    btn.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
+    btn.Text = "[R] Rango: " .. ranges[idx] .. " ▾"
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 9
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+    btn.MouseButton1Click:Connect(function()
+        idx = (idx % #ranges) + 1
+        OPT.sb.range = ranges[idx]
+        btn.Text = "[R] Rango: " .. ranges[idx] .. " ▾"
+    end)
 end)
