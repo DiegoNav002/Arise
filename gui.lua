@@ -8750,7 +8750,7 @@ pcall(function()
         BorderSizePixel = 0, Visible = false, ZIndex = 5
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    mk(page, "UIStroke", { Color3.fromRGB(30, 70, 110), Thickness = 1, Transparency = 0.65 })
+    mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110), Thickness = 1, Transparency = 0.65 })
 
     mk(page, "TextLabel", {
         Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
@@ -8989,7 +8989,7 @@ local okPots, errPots = pcall(function()
             BorderSizePixel = 0, Visible = false, ZIndex = 5
         })
         mk2(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-        local st0 = mk2(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+        local st0 = mk2(page, "UIStroke", { Color =Color3.fromRGB(30, 70, 110) })
         st0.Thickness = 1
         st0.Transparency = 0.65
         mk2(page, "TextLabel", {
@@ -9128,7 +9128,7 @@ local okPF, errPF = pcall(function()
         Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
     })
     mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ns = mk(nav, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+    local ns = mk(nav, "UIStroke", { Color =Color3.fromRGB(40, 90, 140) })
     ns.Thickness = 1
     ns.Transparency = 0.7
 
@@ -9141,7 +9141,7 @@ local okPF, errPF = pcall(function()
         BorderSizePixel = 0, Visible = false, ZIndex = 5
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ps = mk(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+    local ps = mk(page, "UIStroke", { Color =Color3.fromRGB(30, 70, 110) })
     ps.Thickness = 1
     ps.Transparency = 0.65
 
@@ -9229,7 +9229,7 @@ local okPF, errPF = pcall(function()
             TextWrapped = true, ZIndex = 6
         })
         mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
-        local bs = mk(b, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+        local bs = mk(b, "UIStroke", { Color =Color3.fromRGB(40, 90, 140) })
         bs.Thickness = 1
         bs.Transparency = 0.7
         b.MouseButton1Click:Connect(function()
@@ -9274,7 +9274,7 @@ local okPF, errPF = pcall(function()
                     mk(o, "UICorner", { CornerRadius = UDim.new(0, 5) })
                 end
                 if not o:FindFirstChildOfClass("UIStroke") then
-                    local s = mk(o, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+                    local s = mk(o, "UIStroke", { Color =Color3.fromRGB(40, 90, 140) })
                     s.Thickness = 1
                     s.Transparency = 0.7
                 end
