@@ -8906,20 +8906,29 @@ pcall(function()
             end)
         end)
     end
-    btn.MouseButton1Click:Connect(function()
-        on = not on
+    OPT.NoClipButtons = { btn }
+    local function syncNoClip(b)
         if on then
-            start()
-            btn.BackgroundColor3 = Color3.fromRGB(0, 130, 170)
-            btn.Text = "NOCLIP: ON"
-            btn.TextColor3 = cyan
+            b.BackgroundColor3 = Color3.fromRGB(0, 130, 170)
+            b.Text = "NOCLIP: ON"
+            b.TextColor3 = cyan
         else
-            stop()
-            btn.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
-            btn.Text = "NOCLIP: OFF"
-            btn.TextColor3 = Color3.new(1, 1, 1)
+            b.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+            b.Text = "NOCLIP: OFF"
+            b.TextColor3 = Color3.new(1, 1, 1)
         end
-    end)
+    end
+    local function applyNoClipVisual()
+        for _, b in ipairs(OPT.NoClipButtons) do pcall(syncNoClip, b) end
+    end
+    local function toggleNoClip()
+        on = not on
+        if on then start() else stop() end
+        applyNoClipVisual()
+    end
+    btn.MouseButton1Click:Connect(toggleNoClip)
+    OPT.NoClipToggle = toggleNoClip
+    OPT.NoClipIsOn = function() return on end
 end)
 
 
@@ -9143,11 +9152,48 @@ local okPF, errPF = pcall(function()
         TextXAlignment = Enum.TextXAlignment.Left
     })
     mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
+        Size = UDim2.new(0.55, 0, 0, 14), Position = UDim2.new(0, 10, 0, 30),
         BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
         TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
         TextXAlignment = Enum.TextXAlignment.Left
     })
+
+    local rs = game:GetService("ReplicatedStorage")
+
+    local status = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, 0, 254),
+        BackgroundTransparency = 1, Text = "Listo. Si no funciona, pulsa Test remoto.",
+        TextColor3 = cyan, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local testBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0, 100, 0, 20), Position = UDim2.new(1, -110, 0, 30),
+        BackgroundColor3 = Color3.fromRGB(60, 40, 90), Text = "[?] Test remoto",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+    })
+    mk(testBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    testBtn.MouseButton1Click:Connect(function()
+        local remotes = rs:FindFirstChild("Remotes")
+        if not remotes then
+            status.TextColor3 = Color3.fromRGB(255, 120, 120)
+            status.Text = "ERROR: ReplicatedStorage.Remotes NO existe"
+            return
+        end
+        local r = remotes:FindFirstChild("PotionMerge")
+        if r then
+            status.TextColor3 = cyan
+            status.Text = "OK: PotionMerge existe (" .. r.ClassName .. ")"
+        else
+            local names = {}
+            for _, c in ipairs(remotes:GetChildren()) do
+                local n = c.Name:lower()
+                if n:find("potion") or n:find("merge") then names[#names + 1] = c.Name end
+            end
+            status.TextColor3 = Color3.fromRGB(255, 190, 120)
+            status.Text = "NO existe PotionMerge. Candidatos: " .. (#names > 0 and table.concat(names, ", ") or "ninguno")
+        end
+    end)
 
     local timesList = { 1, 2, 5, 10 }
     local ti = 1
@@ -9170,7 +9216,6 @@ local okPF, errPF = pcall(function()
         { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
         { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
     }
-    local rs = game:GetService("ReplicatedStorage")
     local unpackFn = unpack or table.unpack
 
     for i, pot in ipairs(pots) do
@@ -9189,14 +9234,26 @@ local okPF, errPF = pcall(function()
         bs.Transparency = 0.7
         b.MouseButton1Click:Connect(function()
             local n = timesList[ti]
+            status.TextColor3 = cyan
+            status.Text = "Mergeando " .. pot[2] .. " x" .. n .. "..."
             task.spawn(function()
                 for k = 1, n do
-                    pcall(function()
-                        local r = rs:WaitForChild("Remotes"):WaitForChild("PotionMerge", 5)
+                    local ok, err = pcall(function()
+                        local remotes = rs:WaitForChild("Remotes", 5)
+                        if not remotes then error("No existe Remotes") end
+                        local r = remotes:WaitForChild("PotionMerge", 5)
+                        if not r then error("No existe PotionMerge") end
                         r:InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
                     end)
+                    if not ok then
+                        status.TextColor3 = Color3.fromRGB(255, 120, 120)
+                        status.Text = "ERROR: " .. tostring(err)
+                        return
+                    end
                     if k < n then task.wait(0.12) end
                 end
+                status.TextColor3 = cyan
+                status.Text = "Hecho: " .. pot[2] .. " x" .. n
             end)
             b.Text = "[OK] x" .. n .. "\n" .. pot[2]
             task.spawn(function()
@@ -9291,3 +9348,35 @@ if not okPF then
         lb.ZIndex = 20
     end)
 end
+
+
+-- ENKY: NoClip en la pagina de Incursiones (sincronizado con Ajustes)
+pcall(function()
+    if not OPT.NoClipToggle then return end
+    local btn = Instance.new("TextButton", PageRaid)
+    btn.Name = "ENKY_NoClipRaidBtn"
+    btn.Size = UDim2.new(1, 0, 0, 26)
+    btn.Position = UDim2.new(0, 0, 0, 180)
+    btn.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+    btn.Text = "NOCLIP: OFF"
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(40, 90, 140)
+    st.Thickness = 1
+    st.Transparency = 0.7
+
+    table.insert(OPT.NoClipButtons, btn)
+    btn.MouseButton1Click:Connect(function()
+        pcall(function() OPT.NoClipToggle() end)
+    end)
+
+    -- estado inicial
+    if OPT.NoClipIsOn and OPT.NoClipIsOn() then
+        btn.BackgroundColor3 = Color3.fromRGB(0, 130, 170)
+        btn.Text = "NOCLIP: ON"
+        btn.TextColor3 = Color3.fromRGB(0, 229, 255)
+    end
+end)
