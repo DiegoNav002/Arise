@@ -6382,6 +6382,7 @@ ToggleQuirkBtn.MouseButton1Click:Connect(function()
             FarmStatusLabel.Text = "Estado: Inactivo"
         end
         if OPT and OPT.sb and OPT.sb.isRunning and OPT.sb.stop then
+            OPT.sb.raidLinked = false
             OPT.sb.stop()
         end
         syncNativeQuirkPanel()
@@ -6848,8 +6849,20 @@ do
         removeSafePlatform()
     end
 
+    -- Inicia el Skill Bug sin apagar la incursión (ataque rápido a jefes)
+    function SB.startLinkedToRaid()
+        SB.raidLinked = true
+        SB.isRunning = true
+        SB.updateVisuals()
+        if SB.StatusLabel then
+            SB.StatusLabel.Text = "🎯 Skill Bug: atacando jefes de incursión"
+        end
+        task.spawn(SB.runLoop)
+    end
+
     function SB.stopOtherLoops()
-        if isRaidRunning then
+        -- Cuando el Skill Bug se inicia desde una incursión, el raid debe seguir vivo.
+        if isRaidRunning and not SB.raidLinked then
             isRaidRunning = false
             ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
             ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
@@ -7245,9 +7258,20 @@ do
             SB.lock1Guid = t1.guid
             SB.lock1Name = t1.name
         else
-            if bossPriorityEnabled then
+            -- En incursión ligada, priorizar siempre al jefe (aunque el ajuste esté apagado)
+            local forceBoss = (SB.raidLinked and isRaidRunning) or bossPriorityEnabled
+            if forceBoss then
                 for _, e in ipairs(enemies) do
-                    if e.level == 99 or tostring(e.name):lower():find("boss") ~= nil then
+                    local en = tostring(e.name):lower()
+                    if e.level == 99
+                        or en:find("boss") ~= nil
+                        or en:find("vampire") ~= nil
+                        or en:find("monarch") ~= nil
+                        or en:find("ashborn") ~= nil
+                        or en:find("baran") ~= nil
+                        or en:find("grendal") ~= nil
+                        or en:find("demon") ~= nil
+                        or en:find("dominion") ~= nil then
                         t1 = e
                         break
                     end
@@ -7448,6 +7472,7 @@ do
     end
     if SB.ToggleBtn then
         SB.ToggleBtn.MouseButton1Click:Connect(function()
+            SB.raidLinked = false
             SB.isRunning = not SB.isRunning
             if SB.isRunning then
                 SB.stopOtherLoops()
@@ -8230,8 +8255,15 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
             FarmStatusLabel.Text = "Estado: Inactivo"
         end
         if OPT and OPT.sb and OPT.sb.isRunning and OPT.sb.stop then
+            OPT.sb.raidLinked = false
             OPT.sb.stop()
         end
+        -- Arrancar el Skill Bug ligado a la incursión: ataca al jefe nada más activar
+        pcall(function()
+            if OPT and OPT.sb and OPT.sb.startLinkedToRaid then
+                OPT.sb.startLinkedToRaid()
+            end
+        end)
         ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
         ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(true) or "DETENER INCURSIÓN AUTO"
         saveBotState(true)
@@ -8240,6 +8272,11 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
         ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
         ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
         saveBotState(false)
+        -- Al detener la incursión también se apaga el Skill Bug ligado
+        if OPT and OPT.sb then
+            OPT.sb.raidLinked = false
+            if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
+        end
         removeSafePlatform()
         RaidStatusLabel.Text = "Estado: Inactivo"
     end
@@ -8256,6 +8293,7 @@ ToggleFarmBtn.MouseButton1Click:Connect(function()
             saveBotState(false)
         end
         if OPT and OPT.sb and OPT.sb.isRunning and OPT.sb.stop then
+            OPT.sb.raidLinked = false
             OPT.sb.stop()
         end
         ToggleFarmBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
@@ -8692,6 +8730,9 @@ pcall(function()
 end)
 
 
+--[[ ==========================================================
+     POCIONES VIEJAS DESACTIVADAS (bloque reemplazado al final)
+     ==========================================================
 -- [P] ENKY: apartado de pociones (PotionMerge, 5 materiales = 1 pucion)
 pcall(function()
     local neon  = Color3.fromRGB(0, 229, 255)
@@ -8820,6 +8861,7 @@ pcall(function()
         end)
     end
 end)
+========================================================== ]]
 
 
 -- ENKY: boton de NoClip
@@ -8881,6 +8923,9 @@ pcall(function()
 end)
 
 
+--[[ ==========================================================
+     BLOQUE DE POCIONES ANTERIOR DESACTIVADO (reemplazado al final)
+     ==========================================================
 -- ============================================================
 -- ENKY: bloque FINAL de pociones (independiente, con diagnostico)
 -- ============================================================
@@ -9038,6 +9083,211 @@ if not okPots then
         lb.TextSize = 8
         lb.TextWrapped = true
         lb.Text = "P ERROR: " .. tostring(errPots)
+        lb.ZIndex = 20
+    end)
+end
+========================================================== ]]
+
+
+-- ============================================================
+-- ENKY POCIONES · bloque UNICO y final (reemplaza a los anteriores)
+-- ============================================================
+local okPF, errPF = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    -- 6 botones en el menu lateral, siempre visibles
+    local base = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    for i, b in ipairs(base) do
+        b.Size = UDim2.new(1, -12, 0, 30)
+        b.Position = UDim2.new(0, 6, 0, 8 + (i - 1) * 34)
+    end
+
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_PotionsNavFinal",
+        Size = UDim2.new(1, -12, 0, 30),
+        Position = UDim2.new(0, 6, 0, 8 + #base * 34),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50),
+        Text = "[P] Pociones", TextColor3 = white,
+        Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    -- Pagina con el mismo diseno futurista
+    local page = mk(MainFrame, "Frame", {
+        Name = "ENKY_PotionsPageFinal",
+        Size = UDim2.new(1, -156, 1, -40),
+        Position = UDim2.new(0, 148, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+        BorderSizePixel = 0, Visible = false, ZIndex = 5
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
+        BackgroundTransparency = 1, Text = "[P] POCIONES", TextColor3 = cyan,
+        Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
+        BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left
+    })
+
+    local timesList = { 1, 2, 5, 10 }
+    local ti = 1
+    local timesBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0, 100, 0, 22), Position = UDim2.new(1, -110, 0, 8),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Veces: 1 ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 8
+    })
+    mk(timesBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    timesBtn.MouseButton1Click:Connect(function()
+        ti = (ti % #timesList) + 1
+        timesBtn.Text = "Veces: " .. timesList[ti] .. " ▾"
+    end)
+
+    local pots = {
+        { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
+        { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
+        { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
+        { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
+        { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
+        { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
+    }
+    local rs = game:GetService("ReplicatedStorage")
+    local unpackFn = unpack or table.unpack
+
+    for i, pot in ipairs(pots) do
+        local col = (i - 1) % 2
+        local row = math.floor((i - 1) / 2)
+        local b = mk(page, "TextButton", {
+            Size = UDim2.new(0.47, -4, 0, 56),
+            Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
+            BackgroundColor3 = pot[3], Text = "[P]\n" .. pot[2],
+            TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9,
+            TextWrapped = true, ZIndex = 6
+        })
+        mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
+        local bs = mk(b, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+        bs.Thickness = 1
+        bs.Transparency = 0.7
+        b.MouseButton1Click:Connect(function()
+            local n = timesList[ti]
+            task.spawn(function()
+                for k = 1, n do
+                    pcall(function()
+                        local r = rs:WaitForChild("Remotes"):WaitForChild("PotionMerge", 5)
+                        r:InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
+                    end)
+                    if k < n then task.wait(0.12) end
+                end
+            end)
+            b.Text = "[OK] x" .. n .. "\n" .. pot[2]
+            task.spawn(function()
+                task.wait(1.2)
+                if b.Parent then b.Text = "[P]\n" .. pot[2] end
+            end)
+        end)
+    end
+
+    -- Estilo final: los hijos van encima del fondo (si no, se ve negro)
+    pcall(function()
+        for _, o in ipairs(page:GetDescendants()) do
+            if o:IsA("GuiObject") then o.ZIndex = 6 end
+            if o:IsA("TextLabel") then
+                o.TextColor3 = (o.TextColor3.R > 0.7 and o.TextColor3.G > 0.7) and white or muted
+            elseif o:IsA("TextButton") then
+                if not o:FindFirstChildOfClass("UICorner") then
+                    mk(o, "UICorner", { CornerRadius = UDim.new(0, 5) })
+                end
+                if not o:FindFirstChildOfClass("UIStroke") then
+                    local s = mk(o, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+                    s.Thickness = 1
+                    s.Transparency = 0.7
+                end
+                if o.TextSize > 10 then o.TextSize = 10 end
+            end
+        end
+    end)
+
+    local others = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
+    local function openPots()
+        pcall(function()
+            for _, p in ipairs(others) do p.Visible = false end
+            page.Visible = true
+            OPT.currentTab = 6
+        end)
+    end
+    nav.MouseButton1Click:Connect(openPots)
+
+    -- Acceso extra desde Ajustes por si el boton lateral falla
+    pcall(function()
+        PageSettings.CanvasSize = UDim2.new(0, 0, 0, 380)
+        local openBtn = mk(PageSettings, "TextButton", {
+            Size = UDim2.new(1, -6, 0, 26), Position = UDim2.new(0, 0, 0, 336),
+            BackgroundColor3 = Color3.fromRGB(30, 50, 90), Text = "[P] Abrir Pociones",
+            TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 10
+        })
+        mk(openBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+        openBtn.MouseButton1Click:Connect(openPots)
+    end)
+
+    for _, b in ipairs(base) do
+        b.MouseButton1Click:Connect(function() pcall(function() page.Visible = false end) end)
+    end
+
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    if bar then
+        for i, b in ipairs(base) do
+            b.MouseButton1Click:Connect(function()
+                bar.Position = UDim2.new(0, 6, 0, 15 + (i - 1) * 34)
+            end)
+        end
+        nav.MouseButton1Click:Connect(function()
+            bar.Position = UDim2.new(0, 6, 0, 15 + #base * 34)
+        end)
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 6 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okPF then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Name = "ENKY_PotionsErrorFinal"
+        lb.Size = UDim2.new(1, -12, 0, 70)
+        lb.Position = UDim2.new(0, 6, 1, -74)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "P ERROR: " .. tostring(errPF)
         lb.ZIndex = 20
     end)
 end
