@@ -7825,10 +7825,14 @@ local function autoRaidLoop()
                 continue
             end
 
-            -- ยืนรอ 5 วินาทีก่อนเริ่มวาปไปตีบอส (ตามคำสั่งผู้ใช้: ปรับเป็นรอ 5 วิ)
-            for countdown = 5, 1, -1 do
+            -- Espera corta antes de cazar al jefe (el Skill Bug ya está atacando)
+            -- Si el jefe muere durante la espera, se sale directo para no teletransportarse a un cadáver.
+            for countdown = 2, 1, -1 do
                 if not isRaidRunning then break end
-                RaidStatusLabel.Text = string.format("Estado: Esperando %d s antes de atacar al jefe...", countdown)
+                if isRaidSettlementVisible() then break end
+                local bModel = findTargetRaidEnemy()
+                if not bModel then break end
+                RaidStatusLabel.Text = string.format("Estado: Atacando jefe en %d s...", countdown)
                 task.wait(1.0)
             end
             if not isRaidRunning then break end
