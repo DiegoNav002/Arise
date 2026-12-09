@@ -7827,7 +7827,9 @@ local function autoRaidLoop()
 
             -- Espera corta antes de cazar al jefe (el Skill Bug ya está atacando)
             -- Si el jefe muere durante la espera, se sale directo para no teletransportarse a un cadáver.
-            for countdown = 2, 1, -1 do
+            local sbManejaJefe = (OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning) or false
+            local waitSec = sbManejaJefe and 0 or 2
+            for countdown = waitSec, 1, -1 do
                 if not isRaidRunning then break end
                 if isRaidSettlementVisible() then break end
                 local bModel = findTargetRaidEnemy()
@@ -8102,6 +8104,21 @@ local function autoRaidLoop()
 
                 if targetModel and targetModel.PrimaryPart then
                     noTargetCount = 0
+                    -- Si el Skill Bug está ligado al raid, él mata al jefe:
+                    -- el loop del raid solo vigila y no se teletransporta ni ataca.
+                    if OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning then
+                        if isRaidSettlementVisible() then
+                            RaidStatusLabel.Text = "Estado: ¡Jefe eliminado por Skill Bug! Saliendo..."
+                            removeSafePlatform()
+                            dismissRaidSettlement()
+                            teleportToMap(getSafeReturnMapId())
+                            task.wait(1.5)
+                            break
+                        end
+                        RaidStatusLabel.Text = "Estado: Skill Bug atacando al jefe..."
+                        task.wait(0.2)
+                        continue
+                    end
                     local targetPos = targetModel.PrimaryPart.Position
                     local guid = targetModel:GetAttribute("EnemyGuid") 
                         or (targetEntity and (targetEntity.guid or (targetEntity.data and targetEntity.data.guid))) 
@@ -8178,6 +8195,15 @@ local function autoRaidLoop()
                     end
                 else
                     noTargetCount = noTargetCount + 1
+                    -- Con Skill Bug ligado, salir apenas aparezca el resultado
+                    if (OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning) and isRaidSettlementVisible() then
+                        RaidStatusLabel.Text = "Estado: ¡Jefe eliminado por Skill Bug! Saliendo..."
+                        removeSafePlatform()
+                        dismissRaidSettlement()
+                        teleportToMap(getSafeReturnMapId())
+                        task.wait(1.5)
+                        break
+                    end
                     local isSettlement = isRaidSettlementVisible()
                     local hasChest = (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.chest and RaidsManager.raidsMapInfo.chest.Parent ~= nil)
 
