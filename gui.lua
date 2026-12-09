@@ -6852,6 +6852,7 @@ do
     -- Inicia el Skill Bug sin apagar la incursión (ataque rápido a jefes)
     function SB.startLinkedToRaid()
         SB.raidLinked = true
+        SB.pendingRaidStart = false
         SB.isRunning = true
         SB.updateVisuals()
         if SB.StatusLabel then
@@ -7473,6 +7474,7 @@ do
     if SB.ToggleBtn then
         SB.ToggleBtn.MouseButton1Click:Connect(function()
             SB.raidLinked = false
+            SB.pendingRaidStart = false
             SB.isRunning = not SB.isRunning
             if SB.isRunning then
                 SB.stopOtherLoops()
@@ -7827,7 +7829,7 @@ local function autoRaidLoop()
 
             -- Espera corta antes de cazar al jefe (el Skill Bug ya está atacando)
             -- Si el jefe muere durante la espera, se sale directo para no teletransportarse a un cadáver.
-            local sbManejaJefe = (OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning) or false
+            local sbManejaJefe = (OPT and OPT.sb and OPT.sb.raidLinked) or false
             local waitSec = sbManejaJefe and 0 or 2
             for countdown = waitSec, 1, -1 do
                 if not isRaidRunning then break end
@@ -8138,6 +8140,14 @@ local function autoRaidLoop()
                     -- 1. วาปเงาทุกตัวมาประกบบอสทันที และเริ่มโจมตี
                     deployHeroesToTarget(targetPos, guid)
 
+                    -- El TP al jefe ya se hizo: ahora sí arrancar el Skill Bug ligado
+                    pcall(function()
+                        if OPT and OPT.sb and OPT.sb.pendingRaidStart and OPT.sb.startLinkedToRaid then
+                            OPT.sb.pendingRaidStart = false
+                            OPT.sb.startLinkedToRaid()
+                        end
+                    end)
+
                     -- 2. กดสกิลผู้เล่นบนหน้าจออัตโนมัติ (เฉพาะในเรดอีเว้นแมพ 1) (Non-blocking)
                     castScreenSkills(guid)
 
@@ -8211,18 +8221,23 @@ local function autoRaidLoop()
                     -- 1. ถ้ายังไม่เคยเจอบอสเลย (bossEngaged == false) ห้ามตัดจบเรดเด็ดขาด! ให้รอนานถึง 16 วินาที เพื่อรองรับการโหลด Asset ของชั้นใหม่
                     -- 2. ถ้าเคยเจอบอสแล้ว (bossEngaged == true) ให้รอ ~3.6 วินาที หรือรอจนกว่าจะมีกล่อง/หน้าต่างจบเรด
                     local maxWaitTicks
-                    if isAscRaid then
+                    local sbActivo = (OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning) or false
+                    if sbActivo then
+                        -- El Skill Bug/pets matan al jefe antes de que el raid lo alcance:
+                        -- esperar solo ~2 s sin objetivo y salir para cerrar la incursión.
+                        maxWaitTicks = 10
+                    elseif isAscRaid then
                         if bossEngaged then
-                            maxWaitTicks = 18 -- ~3.6 วินาทีหลังจากบอสตาย
+                            maxWaitTicks = 18 -- ~3.6 s tras matar al jefe
                         else
-                            maxWaitTicks = 80 -- ~16 วินาทีสำหรับชั้นใหม่ที่ไม่เคยเข้ามาก่อน
+                            maxWaitTicks = 80 -- ~16 s para piso nuevo
                         end
                     else
                         maxWaitTicks = 35
                     end
 
                     if noTargetCount >= maxWaitTicks then
-                        if bossEngaged or isSettlement or hasChest then
+                        if bossEngaged or isSettlement or hasChest or sbActivo then
                             RaidStatusLabel.Text = "Estado: ¡Incursión completada! Saliendo..."
                             removeSafePlatform()
                             dismissRaidSettlement()
@@ -8288,12 +8303,13 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
             OPT.sb.raidLinked = false
             OPT.sb.stop()
         end
-        -- Arrancar el Skill Bug ligado a la incursión: ataca al jefe nada más activar
-        pcall(function()
-            if OPT and OPT.sb and OPT.sb.startLinkedToRaid then
-                OPT.sb.startLinkedToRaid()
-            end
-        end)
+        -- Preparar el Skill Bug, pero NO arrancarlo todavía:
+        -- primero el raid hace el TP al jefe, recién ahí se sueltan las pets.
+        if OPT and OPT.sb then
+            OPT.sb.raidLinked = true
+            OPT.sb.pendingRaidStart = true
+            if OPT.sb.updateVisuals then OPT.sb.updateVisuals() end
+        end
         ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
         ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(true) or "DETENER INCURSIÓN AUTO"
         saveBotState(true)
@@ -8305,6 +8321,7 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
         -- Al detener la incursión también se apaga el Skill Bug ligado
         if OPT and OPT.sb then
             OPT.sb.raidLinked = false
+            OPT.sb.pendingRaidStart = false
             if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
         end
         removeSafePlatform()
