@@ -9608,10 +9608,23 @@ local okDet, errDet = pcall(function()
                 end
             end
 
+            -- Escanear varios servicios: en algunos juegos los remotes no están
+            -- solo en ReplicatedStorage (pueden estar en Workspace u otros).
+            for _, svc in ipairs({
+                "ReplicatedStorage", "ReplicatedFirst", "Workspace",
+                "Players", "StarterGui", "ServerStorage", "Lighting"
+            }) do
+                local s = safe(function() return game:GetService(svc) end)
+                if s then scanObj(s, 0) end
+            end
+
             local RS = safe(function() return game:GetService("ReplicatedStorage") end)
-            local RF = safe(function() return game:GetService("ReplicatedFirst") end)
-            if RS then scanObj(RS, 0) end
-            if RF then scanObj(RF, 0) end
+            if RS then
+                local rr = RS:FindFirstChild("Remotes")
+                add("Remotes root: " .. (rr and pathOf(rr) or "NO encontrado en ReplicatedStorage"))
+                local pm = rr and rr:FindFirstChild("PotionMerge")
+                add("PotionMerge: " .. (pm and (pm.ClassName .. " | " .. pathOf(pm)) or "NO encontrado"))
+            end
 
             add("--- REMOTOS (" .. #remotes .. ") ---")
             for i = 1, math.min(#remotes, 250) do add("  " .. remotes[i]) end
