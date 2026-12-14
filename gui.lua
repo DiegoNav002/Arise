@@ -9839,8 +9839,15 @@ local okHalo, errHalo = pcall(function()
     })
     mk(listBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
+    local copyBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 232),
+        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[=] Copiar lista al portapapeles",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(copyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
     local out = mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 234),
+        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 266),
         BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
         TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
@@ -9938,8 +9945,24 @@ local okHalo, errHalo = pcall(function()
         for i = 1, math.min(#names, 40) do lines[#lines + 1] = "  " .. names[i] end
         if #names == 0 then lines[#lines + 1] = "  (usa el detector [N] para ver los remotos halo)" end
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(330, #lines * 11 + 260))
-        status.Text = "Listado listo. Fijate los IDs en el cuadro."
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(360, #lines * 11 + 300))
+        status.Text = "Listado listo. Usa [=] Copiar lista."
+    end)
+
+    copyBtn.MouseButton1Click:Connect(function()
+        local txt = out.Text
+        if txt == "" then
+            status.Text = "Primero pulsa [L] Listar halos/chests."
+            return
+        end
+        if setclipboard then
+            pcall(setclipboard, txt)
+            status.TextColor3 = cyan
+            status.Text = "Lista copiada al portapapeles."
+        else
+            status.TextColor3 = Color3.fromRGB(255, 120, 120)
+            status.Text = "setclipboard no disponible en este executor."
+        end
     end)
 
     local function showThis()
