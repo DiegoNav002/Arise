@@ -9840,11 +9840,17 @@ local okHalo, errHalo = pcall(function()
     mk(listBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local copyBtn = mk(page, "TextButton", {
-        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 232),
-        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[=] Copiar lista al portapapeles",
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 232),
+        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[=] Copiar lista",
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(copyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local consultBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0.52, 0, 0, 232),
+        BackgroundColor3 = Color3.fromRGB(90, 60, 40), Text = "[?] Consultar IDs",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(consultBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local out = mk(page, "TextLabel", {
         Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 266),
@@ -9963,6 +9969,54 @@ local okHalo, errHalo = pcall(function()
             status.TextColor3 = Color3.fromRGB(255, 120, 120)
             status.Text = "setclipboard no disponible en este executor."
         end
+    end)
+
+    consultBtn.MouseButton1Click:Connect(function()
+        local lines = {}
+        local up = unpack or table.unpack
+        local function tryCall(name, argSets)
+            local r = remotes and remotes:FindFirstChild(name)
+            if not r then
+                lines[#lines + 1] = name .. ": NO existe"
+                return
+            end
+            for i, args in ipairs(argSets) do
+                local ok, res = pcall(function()
+                    if r:IsA("RemoteFunction") then
+                        return r:InvokeServer(up(args))
+                    end
+                    r:FireServer(up(args))
+                    return "fired"
+                end)
+                local s = ok and tostring(res) or ("ERR " .. tostring(res))
+                if #s > 200 then s = s:sub(1, 200) .. "..." end
+                lines[#lines + 1] = name .. " [" .. i .. "]: " .. s
+            end
+        end
+
+        tryCall("GetHaloHeroid", { {}, { LocalPlayer.Name }, { LocalPlayer.UserId }, { 1 }, { 2 }, { 3 } })
+        tryCall("GetRandomBuffState", { {} })
+        tryCall("GetSetting", { {} })
+        tryCall("GetHaloData", { {} })
+
+        local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local found = {}
+        if pg then
+            for _, o in ipairs(pg:GetDescendants()) do
+                if o:IsA("TextLabel") or o:IsA("TextButton") then
+                    local t = tostring(o.Text)
+                    if t:lower():find("halo") then found[#found + 1] = t end
+                end
+                if #found > 30 then break end
+            end
+        end
+        lines[#lines + 1] = "UI con texto Halo: " .. #found
+        for i = 1, math.min(#found, 20) do lines[#lines + 1] = "  " .. found[i] end
+
+        out.Text = table.concat(lines, "\n")
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(360, #lines * 12 + 300))
+        status.TextColor3 = cyan
+        status.Text = "Consulta lista. Copia con [=]."
     end)
 
     local function showThis()
