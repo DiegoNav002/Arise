@@ -7309,6 +7309,20 @@ do
 
         while SB.isRunning and ScreenGui and ScreenGui.Parent do
             ensureManagers()
+
+            -- Si el jugador volvió al mundo (ya no está en ningún mapa de incursión),
+            -- apagar el Skill Bug aunque el loop del raid no haya avisado.
+            if SB.raidLinked then
+                local nowMap = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
+                local inRaidNow = (nowMap == 50302) or (nowMap == 50403) or (nowMap == 50001)
+                    or (nowMap and nowMap >= 50100 and nowMap <= 50200)
+                    or (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId and RaidsManager.raidsMapInfo.mapId > 0)
+                if not inRaidNow then
+                    SB.stop("Skill Bug: incursión terminada")
+                    return
+                end
+            end
+
             SB.lockBattleService(true)
             if hideDropsEnabled then
                 applyDropVisibility()
@@ -7862,9 +7876,14 @@ local function autoRaidLoop()
             end
 
             -- 3) Esperar 1 s y recién ahí activar el Skill Bug
-            if not isRaidRunning then break end
-            RaidStatusLabel.Text = "Estado: Activando Skill Bug en 1 s..."
-            task.wait(1.0)
+            -- (en el evento vampiro mapa 1 se salta: usan las habilidades de espada)
+            local skipSBHere = false
+            pcall(function() skipSBHere = isEventRaidMap1() end)
+            if not skipSBHere then
+                if not isRaidRunning then break end
+                RaidStatusLabel.Text = "Estado: Activando Skill Bug en 1 s..."
+                task.wait(1.0)
+            end
             if not isRaidRunning then break end
             pcall(function()
                 if OPT and OPT.sb and OPT.sb.pendingRaidStart and OPT.sb.startLinkedToRaid then
@@ -8330,11 +8349,16 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
             OPT.sb.raidLinked = false
             OPT.sb.stop()
         end
+        -- En el evento vampiro (Incursión normal, mapa 1) NO se usa Skill Bug:
+        -- ese mapa se resuelve con las habilidades de la espada.
+        local skipSB = false
+        pcall(function() skipSB = isEventRaidMap1() end)
+
         -- Preparar el Skill Bug, pero NO arrancarlo todavía:
         -- primero el raid hace el TP al jefe, recién ahí se sueltan las pets.
         if OPT and OPT.sb then
-            OPT.sb.raidLinked = true
-            OPT.sb.pendingRaidStart = true
+            OPT.sb.raidLinked = not skipSB
+            OPT.sb.pendingRaidStart = not skipSB
             if OPT.sb.updateVisuals then OPT.sb.updateVisuals() end
         end
         ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
