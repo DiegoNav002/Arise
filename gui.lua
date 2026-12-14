@@ -9478,3 +9478,237 @@ pcall(function()
         btn.TextColor3 = Color3.fromRGB(0, 229, 255)
     end
 end)
+
+
+-- ============================================================
+-- ENKY · NUEVA SECCION: buscador de clases / remotos automatizables
+-- ============================================================
+local okDet, errDet = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    -- 7° botón del menú lateral
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_DetectorNav",
+        Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 212),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[N] Nuevas clases",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    local page = mk(MainFrame, "ScrollingFrame", {
+        Name = "ENKY_DetectorPage",
+        Size = UDim2.new(1, -156, 1, -40), Position = UDim2.new(0, 148, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(11, 17, 30), BorderSizePixel = 0,
+        Visible = false, ZIndex = 5, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(0, 0, 0, 300)
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[N] DETECTOR DE CLASES / REMOTOS",
+        TextColor3 = cyan, Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
+        BackgroundTransparency = 1, Text = "Escanea el juego y muestra qué se puede automatizar.",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local scanBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 46),
+        BackgroundColor3 = Color3.fromRGB(30, 80, 100), Text = "[?] Escanear juego",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(scanBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local copyBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 46),
+        BackgroundColor3 = Color3.fromRGB(60, 40, 90), Text = "[=] Copiar informe",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(copyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local out = mk(page, "TextLabel", {
+        Name = "ENKY_DetectorReport", Size = UDim2.new(1, -20, 0, 300),
+        Position = UDim2.new(0, 10, 0, 82), BackgroundColor3 = Color3.fromRGB(16, 26, 46),
+        BorderSizePixel = 0, Text = "Pulsa [?] Escanear juego.", TextColor3 = muted,
+        Font = Enum.Font.Gotham, TextSize = 8, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6
+    })
+    mk(out, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local lastReport = ""
+
+    local function safe(fn, ...)
+        local ok, a = pcall(fn, ...)
+        if ok then return a end
+        return nil
+    end
+    local function pathOf(obj)
+        local parts = {}
+        while obj and obj ~= game do
+            parts[#parts + 1] = obj.Name
+            obj = obj.Parent
+        end
+        return table.concat(parts, ".")
+    end
+
+    scanBtn.MouseButton1Click:Connect(function()
+        out.Text = "Escaneando..."
+        task.spawn(function()
+            local lines = {}
+            local function add(s) lines[#lines + 1] = tostring(s) end
+
+            add("=== ENKY DETECTOR ===")
+            add("PlaceId: " .. tostring(game.PlaceId))
+            add("")
+
+            local remotes, folders, modules, values, tools = {}, {}, {}, {}, {}
+            local seen, nodeCount = {}, 0
+            local function scanObj(obj, depth)
+                if not obj or depth > 9 or nodeCount > 5000 or seen[obj] then return end
+                seen[obj] = true
+                local children = safe(function() return obj:GetChildren() end)
+                if not children then return end
+                for _, c in ipairs(children) do
+                    nodeCount = nodeCount + 1
+                    if nodeCount > 5000 then break end
+                    local cls, p = c.ClassName, pathOf(c)
+                    if cls == "RemoteEvent" or cls == "RemoteFunction" or cls == "UnreliableRemoteEvent" then
+                        remotes[#remotes + 1] = cls .. " | " .. p
+                    elseif cls == "ModuleScript" then
+                        modules[#modules + 1] = p
+                    elseif cls:find("Value$") then
+                        local v = safe(function() return c.Value end)
+                        values[#values + 1] = p .. " = " .. tostring(v)
+                    elseif cls == "Folder" then
+                        folders[#folders + 1] = p
+                        scanObj(c, depth + 1)
+                    elseif cls == "Tool" then
+                        tools[#tools + 1] = p
+                    else
+                        scanObj(c, depth + 1)
+                    end
+                end
+            end
+
+            local RS = safe(function() return game:GetService("ReplicatedStorage") end)
+            local RF = safe(function() return game:GetService("ReplicatedFirst") end)
+            if RS then scanObj(RS, 0) end
+            if RF then scanObj(RF, 0) end
+
+            add("--- REMOTOS (" .. #remotes .. ") ---")
+            for i = 1, math.min(#remotes, 250) do add("  " .. remotes[i]) end
+            if #remotes > 250 then add("  ... y " .. (#remotes - 250) .. " mas") end
+
+            local groups = {
+                { "POCIONES / CRAFT",   { "potion", "merge", "craft", "brew" } },
+                { "FARM / DROPS",       { "farm", "collect", "drop", "pickup", "loot" } },
+                { "ATAQUE / SKILL",     { "attack", "skill", "damage", "cast", "combat" } },
+                { "RECOMPENSAS",        { "daily", "reward", "claim", "spin", "chest", "gift" } },
+                { "PROGRESO",           { "level", "exp", "xp", "rank", "upgrade", "quest" } },
+                { "MONEDA",             { "gold", "coin", "cash", "money", "gem" } },
+                { "EQUIPAR / ITEMS",    { "equip", "inventory", "use", "weapon" } },
+            }
+            local function matchAny(s, keys)
+                s = string.lower(s)
+                for _, k in ipairs(keys) do if s:find(k, 1, true) then return true end end
+                return false
+            end
+            add("")
+            add("=== AUTOMATIZABLES ===")
+            for _, g in ipairs(groups) do
+                local hits = {}
+                for _, r in ipairs(remotes) do if matchAny(r, g[2]) then hits[#hits + 1] = "REM " .. r end end
+                for _, f in ipairs(folders) do if matchAny(f, g[2]) then hits[#hits + 1] = "DIR " .. f end end
+                for _, m in ipairs(modules) do if matchAny(m, g[2]) then hits[#hits + 1] = "MOD " .. m end end
+                add("[" .. g[1] .. "] " .. #hits)
+                for i = 1, math.min(#hits, 20) do add("  " .. hits[i]) end
+            end
+
+            add("")
+            add("--- CLASES / CARPETAS (" .. #folders .. ") ---")
+            for i = 1, math.min(#folders, 80) do add("  " .. folders[i]) end
+            add("--- MODULES: " .. #modules .. " | VALUES: " .. #values .. " | TOOLS: " .. #tools .. " ---")
+            add("=== FIN ===")
+
+            lastReport = table.concat(lines, "\n")
+            local reportH = math.max(300, #lines * 11 + 20)
+            out.Size = UDim2.new(1, -20, 0, reportH)
+            out.Text = lastReport
+            page.CanvasSize = UDim2.new(0, 0, 0, reportH + 90)
+        end)
+    end)
+
+    copyBtn.MouseButton1Click:Connect(function()
+        if lastReport == "" then
+            out.Text = "Primero pulsa [?] Escanear juego."
+            return
+        end
+        if setclipboard then
+            pcall(setclipboard, lastReport)
+            out.Text = "Informe copiado al portapapeles.\n\n" .. lastReport
+        else
+            out.Text = "setclipboard no disponible.\n\n" .. lastReport
+        end
+    end)
+
+    local function showThis()
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
+        local pot = MainFrame:FindFirstChild("ENKY_PotionsPageFinal")
+        if pot then pot.Visible = false end
+        page.Visible = true
+        OPT.currentTab = 7
+        local bar = TabBar:FindFirstChild("ENKYActiveBar")
+        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + 6 * 34) end
+    end
+    nav.MouseButton1Click:Connect(showThis)
+
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+    local potNav = TabBar:FindFirstChild("ENKY_PotionsNavFinal")
+    if potNav then potNav.MouseButton1Click:Connect(function() page.Visible = false end) end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 7 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okDet then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Size = UDim2.new(1, -12, 0, 40)
+        lb.Position = UDim2.new(0, 6, 1, -44)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "DET ERROR: " .. tostring(errDet)
+        lb.ZIndex = 20
+    end)
+end
