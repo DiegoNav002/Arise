@@ -9657,6 +9657,7 @@ local okDet, errDet = pcall(function()
                 { "PROGRESO",           { "level", "exp", "xp", "rank", "upgrade", "quest" } },
                 { "MONEDA",             { "gold", "coin", "cash", "money", "gem" } },
                 { "EQUIPAR / ITEMS",    { "equip", "inventory", "use", "weapon" } },
+                { "HALOS / CHESTS",     { "halo", "headdress", "chest", "draw" } },
             }
             local function matchAny(s, keys)
                 s = string.lower(s)
@@ -9678,6 +9679,7 @@ local okDet, errDet = pcall(function()
             add("--- CLASES / CARPETAS (" .. #folders .. ") ---")
             for i = 1, math.min(#folders, 80) do add("  " .. folders[i]) end
             add("--- MODULES: " .. #modules .. " | VALUES: " .. #values .. " | TOOLS: " .. #tools .. " ---")
+            for i = 1, math.min(#values, 60) do add("  VAL " .. values[i]) end
             add("=== FIN ===")
 
             lastReport = table.concat(lines, "\n")
@@ -9741,6 +9743,249 @@ if not okDet then
         lb.TextSize = 8
         lb.TextWrapped = true
         lb.Text = "DET ERROR: " .. tostring(errDet)
+        lb.ZIndex = 20
+    end)
+end
+
+
+-- ============================================================
+-- ENKY · HALOS: daño al pelear / dinero al estar por morir
+-- ============================================================
+local okHalo, errHalo = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_HaloNav", Size = UDim2.new(1, -12, 0, 30),
+        Position = UDim2.new(0, 6, 0, 246), BackgroundColor3 = Color3.fromRGB(20, 30, 50),
+        Text = "[H] Halos", TextColor3 = white, Font = Enum.Font.GothamBold,
+        TextSize = 9, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    local page = mk(MainFrame, "ScrollingFrame", {
+        Name = "ENKY_HaloPage", Size = UDim2.new(1, -156, 1, -40),
+        Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+        BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(0, 0, 0, 330)
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[H] HALOS · daño / dinero",
+        TextColor3 = cyan, Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
+        BackgroundTransparency = 1, Text = "Pon los IDs y pulsa Auto. Listar busca halos/chests.",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local function field(label, y, default)
+        mk(page, "TextLabel", {
+            Size = UDim2.new(0.42, 0, 0, 24), Position = UDim2.new(0, 10, 0, y),
+            BackgroundTransparency = 1, Text = label, TextColor3 = muted,
+            Font = Enum.Font.GothamBold, TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+        })
+        local tb = mk(page, "TextBox", {
+            Size = UDim2.new(0.5, -10, 0, 24), Position = UDim2.new(0.46, 0, 0, y),
+            BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = default,
+            TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6
+        })
+        mk(tb, "UICorner", { CornerRadius = UDim.new(0, 5) })
+        return tb
+    end
+
+    local dmg1 = field("Halo daño 1 ID", 48, "")
+    local dmg2 = field("Halo daño 2 ID", 76, "")
+    local money = field("Halo dinero ID", 104, "")
+    local hpBox = field("Vida % (cambiar)", 132, "35")
+
+    local status = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 34), Position = UDim2.new(0, 10, 0, 160),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "Listo.",
+        TextColor3 = cyan, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(status, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local autoBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 200),
+        BackgroundColor3 = Color3.fromRGB(30, 80, 100), Text = "[A] AUTO HALO: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(autoBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local listBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 200),
+        BackgroundColor3 = Color3.fromRGB(60, 40, 90), Text = "[L] Listar halos/chests",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(listBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local out = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 234),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6
+    })
+    mk(out, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local RS = game:GetService("ReplicatedStorage")
+    local remotes = RS:FindFirstChild("Remotes")
+    local useRemote = remotes and remotes:FindFirstChild("UseHalo")
+
+    local function useHalo(id)
+        id = tostring(id):match("%d+")
+        if not id then return false, "ID inválido" end
+        if not useRemote then return false, "UseHalo no existe" end
+        local n = tonumber(id)
+        local ok = pcall(function() useRemote:InvokeServer(n) end)
+        if ok then return true, "UseHalo(" .. id .. ")" end
+        ok = pcall(function() useRemote:InvokeServer({ id = n }) end)
+        if ok then return true, "UseHalo{id=" .. id .. "}" end
+        ok = pcall(function() useRemote:FireServer(n) end)
+        if ok then return true, "UseHalo Fire(" .. id .. ")" end
+        return false, "UseHalo rechazó el ID " .. id
+    end
+
+    local autoOn = false
+    local currentMode = ""
+    local function setMode(mode, id)
+        if currentMode == mode then return end
+        local ok, msg = useHalo(id)
+        if ok then
+            currentMode = mode
+            status.TextColor3 = cyan
+            status.Text = "Halo " .. mode .. " activado → " .. msg
+        else
+            status.TextColor3 = Color3.fromRGB(255, 120, 120)
+            status.Text = msg
+        end
+    end
+
+    autoBtn.MouseButton1Click:Connect(function()
+        autoOn = not autoOn
+        currentMode = ""
+        if autoOn then
+            autoBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
+            autoBtn.Text = "[A] AUTO HALO: ON"
+            status.Text = "Auto Halo activado."
+            task.spawn(function()
+                while autoOn and page.Parent do
+                    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.MaxHealth > 0 then
+                        local pct = (hum.Health / hum.MaxHealth) * 100
+                        local limit = tonumber(hpBox.Text) or 35
+                        local mId = money.Text
+                        local d1 = dmg1.Text
+                        local d2 = dmg2.Text
+                        if pct <= limit and mId ~= "" then
+                            setMode("dinero", mId)
+                        elseif d1 ~= "" or d2 ~= "" then
+                            local id = (currentMode == "daño1" and d2 ~= "") and d2 or d1
+                            if id ~= "" then
+                                setMode(id == d1 and "daño1" or "daño2", id)
+                            end
+                        end
+                    end
+                    task.wait(0.5)
+                end
+            end)
+        else
+            autoBtn.BackgroundColor3 = Color3.fromRGB(30, 80, 100)
+            autoBtn.Text = "[A] AUTO HALO: OFF"
+            status.Text = "Auto Halo desactivado."
+        end
+    end)
+
+    listBtn.MouseButton1Click:Connect(function()
+        local lines = {}
+        local names = {}
+        if remotes then
+            for _, c in ipairs(remotes:GetChildren()) do
+                local n = c.Name:lower()
+                if n:find("halo") or n:find("headdress") or n:find("chest") or n:find("draw") then
+                    names[#names + 1] = "REM " .. c.ClassName .. " | " .. c.Name
+                end
+            end
+        end
+        for _, o in ipairs(workspace:GetDescendants()) do
+            local n = o.Name:lower()
+            if n:find("halo") or n:find("headdress") or n:find("chest") then
+                names[#names + 1] = "OBJ " .. o.ClassName .. " | " .. o.Name
+            end
+            if #names > 80 then break end
+        end
+        lines[1] = "Halos/chests encontrados: " .. #names
+        for i = 1, math.min(#names, 40) do lines[#lines + 1] = "  " .. names[i] end
+        if #names == 0 then lines[#lines + 1] = "  (usa el detector [N] para ver los remotos halo)" end
+        out.Text = table.concat(lines, "\n")
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(330, #lines * 11 + 260))
+        status.Text = "Listado listo. Fijate los IDs en el cuadro."
+    end)
+
+    local function showThis()
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
+        local pot = MainFrame:FindFirstChild("ENKY_PotionsPageFinal")
+        if pot then pot.Visible = false end
+        local det = MainFrame:FindFirstChild("ENKY_DetectorPage")
+        if det then det.Visible = false end
+        page.Visible = true
+        OPT.currentTab = 8
+        local bar = TabBar:FindFirstChild("ENKYActiveBar")
+        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + 7 * 34) end
+    end
+    nav.MouseButton1Click:Connect(showThis)
+
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav" }) do
+        local other = TabBar:FindFirstChild(nm)
+        if other then other.MouseButton1Click:Connect(function() page.Visible = false end) end
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 8 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okHalo then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Size = UDim2.new(1, -12, 0, 40)
+        lb.Position = UDim2.new(0, 6, 1, -44)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "HALO ERROR: " .. tostring(errHalo)
         lb.ZIndex = 20
     end)
 end
