@@ -6851,6 +6851,7 @@ do
 
     -- Inicia el Skill Bug sin apagar la incursión (ataque rápido a jefes)
     function SB.startLinkedToRaid()
+        if SB.isRunning then return end
         SB.raidLinked = true
         SB.pendingRaidStart = false
         SB.isRunning = true
@@ -7806,9 +7807,16 @@ local function autoRaidLoop()
             local isAscEntry = (mapCfg and mapCfg.isAscension) or (raidTypeIndex == 2 or raidTypeIndex == 3) or (currentMap == 50302)
             local maxWaitBossTime = isAscEntry and 16.0 or 8.0
             local waitBossTimeout = 0
+            local savedBossModel = nil
+            local savedBossPos = nil
             while isRaidRunning and waitBossTimeout < maxWaitBossTime do
                 local bModel = findTargetRaidEnemy()
                 local isSettlement = isRaidSettlementVisible()
+                if bModel and bModel.PrimaryPart then
+                    -- Guardar la posición del jefe por si muere antes del TP
+                    savedBossModel = bModel
+                    savedBossPos = bModel.PrimaryPart.Position
+                end
                 if bModel or isSettlement then break end
                 task.wait(0.2)
                 waitBossTimeout = waitBossTimeout + 0.2
@@ -7818,7 +7826,7 @@ local function autoRaidLoop()
 
             -- หากรอจนครบเวลาแล้วยังไม่พบศัตรู และไม่มีหน้าต่างผลสรุป แสดงว่าเป็นดันเจี้ยนที่จบไปแล้วหรือว่างเปล่า ให้ออก
             local isSettlementInit = isRaidSettlementVisible()
-            if not findTargetRaidEnemy() and not isSettlementInit then
+            if not findTargetRaidEnemy() and not isSettlementInit and not savedBossPos then
                 RaidStatusLabel.Text = "Estado: ¡Mazmorra vacía! Volviendo al mapa principal..."
                 removeSafePlatform()
                 dismissRaidSettlement()
@@ -7827,19 +7835,42 @@ local function autoRaidLoop()
                 continue
             end
 
-            -- Espera corta antes de cazar al jefe (el Skill Bug ya está atacando)
-            -- Si el jefe muere durante la espera, se sale directo para no teletransportarse a un cadáver.
-            local sbManejaJefe = (OPT and OPT.sb and OPT.sb.raidLinked) or false
-            local waitSec = sbManejaJefe and 0 or 2
-            for countdown = waitSec, 1, -1 do
+            -- 1) Esperar 2 s antes del TP (así el jefe no muere antes de que nos manden)
+            for countdown = 2, 1, -1 do
                 if not isRaidRunning then break end
-                if isRaidSettlementVisible() then break end
-                local bModel = findTargetRaidEnemy()
-                if not bModel then break end
-                RaidStatusLabel.Text = string.format("Estado: Atacando jefe en %d s...", countdown)
+                RaidStatusLabel.Text = string.format("Estado: TP al jefe en %d s...", countdown)
                 task.wait(1.0)
             end
             if not isRaidRunning then break end
+
+            -- 2) TP al jefe. Si ya murió, usar la posición guardada.
+            local hrpTp = getRootPart()
+            if hrpTp then
+                local bm = findTargetRaidEnemy()
+                if bm and bm.PrimaryPart then
+                    savedBossModel = bm
+                    savedBossPos = bm.PrimaryPart.Position
+                    pcall(function() positionAtTarget(bm, hrpTp, true) end)
+                elseif savedBossPos then
+                    pcall(function()
+                        local standPos = savedBossPos + Vector3.new(0, 3, 0)
+                        local cf = CFrame.lookAt(standPos, savedBossPos)
+                        hrpTp.CFrame = cf
+                        if LocalPlayer.Character then LocalPlayer.Character:PivotTo(cf) end
+                    end)
+                end
+            end
+
+            -- 3) Esperar 1 s y recién ahí activar el Skill Bug
+            if not isRaidRunning then break end
+            RaidStatusLabel.Text = "Estado: Activando Skill Bug en 1 s..."
+            task.wait(1.0)
+            if not isRaidRunning then break end
+            pcall(function()
+                if OPT and OPT.sb and OPT.sb.pendingRaidStart and OPT.sb.startLinkedToRaid then
+                    OPT.sb.startLinkedToRaid()
+                end
+            end)
 
             RaidStatusLabel.Text = "Estado: Cazando al jefe..."
 
@@ -8106,21 +8137,7 @@ local function autoRaidLoop()
 
                 if targetModel and targetModel.PrimaryPart then
                     noTargetCount = 0
-                    -- Si el Skill Bug está ligado al raid, él mata al jefe:
-                    -- el loop del raid solo vigila y no se teletransporta ni ataca.
-                    if OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning then
-                        if isRaidSettlementVisible() then
-                            RaidStatusLabel.Text = "Estado: ¡Jefe eliminado por Skill Bug! Saliendo..."
-                            removeSafePlatform()
-                            dismissRaidSettlement()
-                            teleportToMap(getSafeReturnMapId())
-                            task.wait(1.5)
-                            break
-                        end
-                        RaidStatusLabel.Text = "Estado: Skill Bug atacando al jefe..."
-                        task.wait(0.2)
-                        continue
-                    end
+                    -- Nota: el TP al jefe ya se hizo antes de arrancar el Skill Bug.
                     local targetPos = targetModel.PrimaryPart.Position
                     local guid = targetModel:GetAttribute("EnemyGuid") 
                         or (targetEntity and (targetEntity.guid or (targetEntity.data and targetEntity.data.guid))) 
@@ -8139,14 +8156,6 @@ local function autoRaidLoop()
 
                     -- 1. วาปเงาทุกตัวมาประกบบอสทันที และเริ่มโจมตี
                     deployHeroesToTarget(targetPos, guid)
-
-                    -- El TP al jefe ya se hizo: ahora sí arrancar el Skill Bug ligado
-                    pcall(function()
-                        if OPT and OPT.sb and OPT.sb.pendingRaidStart and OPT.sb.startLinkedToRaid then
-                            OPT.sb.pendingRaidStart = false
-                            OPT.sb.startLinkedToRaid()
-                        end
-                    end)
 
                     -- 2. กดสกิลผู้เล่นบนหน้าจออัตโนมัติ (เฉพาะในเรดอีเว้นแมพ 1) (Non-blocking)
                     castScreenSkills(guid)
