@@ -8148,9 +8148,15 @@ local function autoRaidLoop()
                         currentBossGuid = guid
                     end
 
-                    -- จัดตำแหน่งตัวละคร (ยืนบนพื้น ไม่ลอยฟ้า หรือลอยฟ้าถ้าเปิดโหมด Air - นิ่ง ไม่สั่น)
+                    -- Solo el jugador se teletransporta al JEFE. A los mobs pequeños
+                    -- van las pets, no el personaje (antes saltaba de NPC en NPC).
                     local isNewRaidTarget = (lastNotifiedGuid ~= guid)
-                    positionAtTarget(targetModel, hrp, isNewRaidTarget)
+                    if isBoss then
+                        positionAtTarget(targetModel, hrp, isNewRaidTarget)
+                    else
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.CFrame = CFrame.lookAt(hrp.Position, Vector3.new(targetPos.X, hrp.Position.Y, targetPos.Z))
+                    end
 
                     RaidStatusLabel.Text = isBoss and "Estado: ¡ATACANDO AL JEFE!" or "Estado: Limpiando piso..."
 
@@ -8275,6 +8281,18 @@ local function autoRaidLoop()
         end
     end
 
+    -- Si el loop terminó solo (incursión completada), apagar el botón y el Skill Bug
+    if isRaidRunning then
+        isRaidRunning = false
+        ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
+        saveBotState(false)
+    end
+    if OPT and OPT.sb then
+        OPT.sb.raidLinked = false
+        OPT.sb.pendingRaidStart = false
+        if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
+    end
     removeSafePlatform()
     RaidStatusLabel.Text = "Estado: Detenido"
 end
