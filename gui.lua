@@ -9624,6 +9624,25 @@ local okDet, errDet = pcall(function()
                 add("Remotes root: " .. (rr and pathOf(rr) or "NO encontrado en ReplicatedStorage"))
                 local pm = rr and rr:FindFirstChild("PotionMerge")
                 add("PotionMerge: " .. (pm and (pm.ClassName .. " | " .. pathOf(pm)) or "NO encontrado"))
+                -- En algunos juegos GetChildren() del servicio no devuelve Remotes,
+                -- así que se recorre la carpeta obtenida con FindFirstChild.
+                if rr then
+                    folders[#folders + 1] = pathOf(rr)
+                    local function addRemoteTree(o, d)
+                        if not o or d > 6 then return end
+                        local kids = safe(function() return o:GetChildren() end)
+                        if not kids then return end
+                        for _, c in ipairs(kids) do
+                            local cls = c.ClassName
+                            if cls == "RemoteEvent" or cls == "RemoteFunction" or cls == "UnreliableRemoteEvent" then
+                                remotes[#remotes + 1] = cls .. " | " .. pathOf(c)
+                            else
+                                addRemoteTree(c, d + 1)
+                            end
+                        end
+                    end
+                    addRemoteTree(rr, 0)
+                end
             end
 
             add("--- REMOTOS (" .. #remotes .. ") ---")
