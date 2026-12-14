@@ -9974,43 +9974,68 @@ local okHalo, errHalo = pcall(function()
     consultBtn.MouseButton1Click:Connect(function()
         local lines = {}
         local up = unpack or table.unpack
-        local function tryCall(name, argSets)
-            local r = remotes and remotes:FindFirstChild(name)
-            if not r then
-                lines[#lines + 1] = name .. ": NO existe"
-                return
+        local function dump(v, d)
+            d = d or 0
+            if d > 3 then return "..." end
+            if type(v) == "table" then
+                local parts = {}
+                for k, val in pairs(v) do
+                    if #parts < 20 then parts[#parts + 1] = tostring(k) .. "=" .. dump(val, d + 1) end
+                end
+                return "{" .. table.concat(parts, ", ") .. "}"
             end
-            for i, args in ipairs(argSets) do
+            return tostring(v)
+        end
+
+        local haloRs = {}
+        if remotes then
+            for _, c in ipairs(remotes:GetChildren()) do
+                local n = c.Name:lower()
+                if n:find("halo") or n:find("headdress") then haloRs[#haloRs + 1] = c end
+            end
+        end
+        lines[#lines + 1] = "Remotos HALO exactos: " .. #haloRs
+        for i, r in ipairs(haloRs) do
+            lines[#lines + 1] = "  " .. i .. ") '" .. r.Name .. "' (" .. r.ClassName .. ")"
+        end
+
+        for _, r in ipairs(haloRs) do
+            for j, args in ipairs({ {}, { 1 }, { 2 }, { 3 }, { LocalPlayer.UserId }, { LocalPlayer.Name } }) do
                 local ok, res = pcall(function()
-                    if r:IsA("RemoteFunction") then
-                        return r:InvokeServer(up(args))
-                    end
+                    if r:IsA("RemoteFunction") then return r:InvokeServer(up(args)) end
                     r:FireServer(up(args))
                     return "fired"
                 end)
-                local s = ok and tostring(res) or ("ERR " .. tostring(res))
-                if #s > 200 then s = s:sub(1, 200) .. "..." end
-                lines[#lines + 1] = name .. " [" .. i .. "]: " .. s
+                local s = ok and dump(res) or ("ERR " .. dump(res))
+                if #s > 220 then s = s:sub(1, 220) .. "..." end
+                lines[#lines + 1] = r.Name .. " [" .. j .. "]: " .. s
             end
         end
 
-        tryCall("GetHaloHeroid", { {}, { LocalPlayer.Name }, { LocalPlayer.UserId }, { 1 }, { 2 }, { 3 } })
-        tryCall("GetRandomBuffState", { {} })
-        tryCall("GetSetting", { {} })
-        tryCall("GetHaloData", { {} })
+        local rb = remotes and remotes:FindFirstChild("GetRandomBuffState")
+        if rb and rb:IsA("RemoteFunction") then
+            local ok, res = pcall(function() return rb:InvokeServer() end)
+            lines[#lines + 1] = "GetRandomBuffState dump: " .. (ok and dump(res) or ("ERR " .. dump(res)))
+        end
 
         local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
         local found = {}
         if pg then
             for _, o in ipairs(pg:GetDescendants()) do
-                if o:IsA("TextLabel") or o:IsA("TextButton") then
+                local insideOurGui = false
+                local p = o
+                while p do
+                    if p == ScreenGui then insideOurGui = true break end
+                    p = p.Parent
+                end
+                if not insideOurGui and (o:IsA("TextLabel") or o:IsA("TextButton")) then
                     local t = tostring(o.Text)
                     if t:lower():find("halo") then found[#found + 1] = t end
                 end
                 if #found > 30 then break end
             end
         end
-        lines[#lines + 1] = "UI con texto Halo: " .. #found
+        lines[#lines + 1] = "UI del juego con texto Halo: " .. #found
         for i = 1, math.min(#found, 20) do lines[#lines + 1] = "  " .. found[i] end
 
         out.Text = table.concat(lines, "\n")
