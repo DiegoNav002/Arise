@@ -9948,7 +9948,14 @@ local okHalo, errHalo = pcall(function()
         if autoOn then
             autoBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
             autoBtn.Text = "[A] AUTO HALO: ON"
-            status.Text = "Auto Halo activado."
+            status.Text = "Auto Halo activado. Refrescando halos..."
+            -- Forzar a que el servidor mande UpdateHaloData para saber qué halos tenés
+            pcall(function()
+                if useRemote then useRemote:InvokeServer(1) end
+                if bufferRemote then bufferRemote:InvokeServer(1) end
+            end)
+            task.wait(0.5)
+            local warned = false
             task.spawn(function()
                 while autoOn and page.Parent do
                     local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -9957,9 +9964,13 @@ local okHalo, errHalo = pcall(function()
                         local limit = tonumber(hpBox.Text) or 35
                         local bestD1, bestD2 = bestIds(21)  -- DMG
                         local bestMoney = bestIds(1)       -- Coins
-                        local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1
-                        local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1
-                        local equipMoney = (money.Text ~= "" and tonumber(money.Text)) or bestMoney
+                        if not bestD1 and not warned then
+                            warned = true
+                            status.Text = "Sin halos detectados. Usando 2/5 (daño) y 1 (dinero) o poné IDs."
+                        end
+                        local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1 or 2
+                        local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1 or 5
+                        local equipMoney = (money.Text ~= "" and tonumber(money.Text)) or bestMoney or 1
                         if pct <= limit and equipMoney then
                             setPair("dinero", equipMoney, equipMoney)
                         elseif equipDmg then
