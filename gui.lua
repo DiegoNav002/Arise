@@ -9935,6 +9935,9 @@ local okHalo, errHalo = pcall(function()
         for _, e in ipairs(list) do
             if #found >= 2 then break end
             local ok, res = pcall(function() return useRemote:InvokeServer(e.id) end)
+            if not (ok and res == true) and bufferRemote then
+                ok, res = pcall(function() return bufferRemote:InvokeServer(e.id) end)
+            end
             if ok and res == true then found[#found + 1] = e.id end
         end
         return found[1], found[2]
@@ -9949,15 +9952,20 @@ local okHalo, errHalo = pcall(function()
     local autoOn = false
     local currentMode = ""
     local lastApplyTick = 0
+    local lastEquipId, lastBufferId = nil, nil
     local forceMoney = false
 
     local function setPair(mode, equipId, bufferId)
-        -- Reaplicar cada 5 s aunque ya esté en ese modo (por si quitaron el halo)
-        if currentMode == mode and (tick() - lastApplyTick) < 5 then return end
+        local bId = bufferId or equipId
+        -- Solo saltear si es exactamente el mismo par y hace poco que lo puse.
+        -- Si cambió el ID o quitaron un halo, se reaplica enseguida.
+        if currentMode == mode and lastEquipId == equipId and lastBufferId == bId
+            and (tick() - lastApplyTick) < 2 then return end
         local okE = callHalo(useRemote, equipId)
-        local okB = callHalo(bufferRemote, bufferId or equipId)
+        local okB = callHalo(bufferRemote, bId)
         if okE or okB then
             currentMode = mode
+            lastEquipId, lastBufferId = equipId, bId
             lastApplyTick = tick()
             status.TextColor3 = cyan
             status.Text = "Halo " .. mode .. ": equip=" .. tostring(equipId) .. " buffer=" .. tostring(bufferId or equipId)
@@ -9996,6 +10004,10 @@ local okHalo, errHalo = pcall(function()
         autoOn = not autoOn
         currentMode = ""
         if autoOn then
+            -- El auto toma el control: el modo forzado manual se apaga
+            forceMoney = false
+            moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
+            moneyBtn.Text = "[M] FORZAR DINERO: OFF"
             autoBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
             autoBtn.Text = "[A] AUTO HALO: ON"
             status.Text = "Auto Halo activado. Refrescando halos..."
