@@ -9776,7 +9776,7 @@ local okHalo, errHalo = pcall(function()
         Name = "ENKY_HaloPage", Size = UDim2.new(1, -156, 1, -40),
         Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
         BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
-        CanvasSize = UDim2.new(0, 0, 0, 480)
+        CanvasSize = UDim2.new(0, 0, 0, 540)
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
     local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
@@ -9871,6 +9871,12 @@ local okHalo, errHalo = pcall(function()
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(testChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local captureBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 356),
+        BackgroundColor3 = Color3.fromRGB(120, 50, 50), Text = "[!] Capturar llamada real",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(captureBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
     local autoChestBtn = mk(page, "TextButton", {
         Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 326),
         BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[A] AUTO KEY→HALO: OFF",
@@ -9879,7 +9885,7 @@ local okHalo, errHalo = pcall(function()
     mk(autoChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local out = mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 356),
+        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 386),
         BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
         TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
@@ -10007,105 +10013,38 @@ local okHalo, errHalo = pcall(function()
     end
 
     -- Canje de chests (HaloType: 1 Bronze, 2 gold, 3 diamond, 4 Secret)
-    local exchangeRemote = remotes and remotes:FindFirstChild("ExchangeHaloDrawItem")
+    local exchangeRemote = remotes and remotes:FindFirstChild("RerollHalo")
     local chestNames = { "Bronze", "gold", "diamond", "Secret" }
-    local chestCosts = { [1] = 10162, [2] = 10163, [3] = 10164, [4] = 10894 }
     local chestType = 1
-    local chestPayloadIdx = nil
     local autoChestOn = false
 
-    local function chestPayloads(ht, n)
-        local key = chestCosts[ht]
-        return {
-            { haloType = ht },
-            { haloType = ht, count = n },
-            { haloType = ht, num = n },
-            { haloType = ht, amount = n },
-            { haloType = ht, Count = n },
-            { haloType = ht, count = n, itemId = key },
-            { haloType = ht, count = n, keyId = key },
-            { haloType = ht, count = n, costId = key },
-            { haloType = ht, count = n, item = key },
-            { haloType = ht, count = n, cost = { id = key, count = n } },
-            { haloType = ht, count = n, keys = { [key] = n } },
-            { haloType = ht, num = n, itemId = key },
-        }
-    end
+    -- La máquina del juego llama a RerollHalo con un número (1..4)
     local function doExchange()
-        if not exchangeRemote or not chestPayloadIdx then return false, "Key no probada" end
-        local p = chestPayloads(chestType, 1)[chestPayloadIdx]
-        if not p then return false, "Payload inválido" end
-        local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
+        if not exchangeRemote then return false, "RerollHalo no existe" end
+        local ok, res = pcall(function() return exchangeRemote:InvokeServer(chestType) end)
         return ok, res
     end
 
     chestBtn.MouseButton1Click:Connect(function()
         chestType = (chestType % 4) + 1
         chestBtn.Text = "[K] Key: " .. chestType .. " " .. chestNames[chestType] .. " ▾"
-        chestPayloadIdx = nil
         status.Text = "Key seleccionada: " .. chestNames[chestType] .. ". Prueba la key."
     end)
 
     testChestBtn.MouseButton1Click:Connect(function()
         if not exchangeRemote then
-            status.Text = "ExchangeHaloDrawItem no existe."
+            status.Text = "RerollHalo no existe."
             return
         end
         local lines = {}
-        local changed = false
-        local conns = {}
-        for _, nm in ipairs({ "UpdateHaloData", "UpdateHaloMaxDraw" }) do
-            local ev = remotes and remotes:FindFirstChild(nm)
-            if ev then
-                conns[#conns + 1] = ev.OnClientEvent:Connect(function() changed = true end)
-            end
+        for ht = 1, 4 do
+            local ok, res = pcall(function() return exchangeRemote:InvokeServer(ht) end)
+            lines[#lines + 1] = ht .. ") " .. chestNames[ht] .. " -> " .. (ok and tostring(res) or ("ERR " .. tostring(res)))
         end
-        for i, p in ipairs(chestPayloads(chestType, 1)) do
-            changed = false
-            local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
-            task.wait(0.15)
-            local parts = {}
-            for k, v in pairs(p) do parts[#parts + 1] = k .. "=" .. tostring(v) end
-            local txt = ok and tostring(res) or ("ERR " .. tostring(res))
-            if changed then txt = txt .. " | EVENTO OK" end
-            lines[#lines + 1] = i .. ") {" .. table.concat(parts, ", ") .. "} -> " .. txt
-            if changed then chestPayloadIdx = i break end
-        end
-        for _, c in ipairs(conns) do c:Disconnect() end
-
-        -- Leer módulos del juego para ver el payload exacto
-        pcall(function()
-            for _, modName in ipairs({ "ProtocolManager", "HaloSystem", "HaloExchangePanel", "DrawHaloPanel" }) do
-                local m = RS:FindFirstChild(modName, true)
-                if m and m:IsA("ModuleScript") then
-                    local src = m.Source
-                    if type(src) == "string" then
-                        local ln, n = 0, 0
-                        for line in src:gmatch("[^\n]+") do
-                            ln = ln + 1
-                            local low = line:lower()
-                            if (low:find("halo") or low:find("exchange")) and n < 25 then
-                                lines[#lines + 1] = "SRC " .. modName .. ":" .. ln .. " " .. line:sub(1, 170)
-                                n = n + 1
-                            elseif modName == "ProtocolManager" and ln >= 2518 and ln <= 2532 then
-                                lines[#lines + 1] = "SRC " .. modName .. ":" .. ln .. " " .. line:sub(1, 170)
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-
         out.Text = table.concat(lines, "\n")
         out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
-        page.CanvasSize = UDim2.new(0, 0, 0, 356 + out.Size.Y.Offset + 30)
-        if chestPayloadIdx then
-            status.Text = "Payload " .. chestPayloadIdx .. " detectado."
-        else
-            -- El único que no tiró error fue el de haloType + count.
-            chestPayloadIdx = 2
-            status.Text = "Usando payload 2 (haloType + count) por defecto. Probá AUTO KEY→HALO."
-        end
+        page.CanvasSize = UDim2.new(0, 0, 0, 386 + out.Size.Y.Offset + 30)
+        status.Text = "Probado con RerollHalo. Probá AUTO KEY→HALO."
     end)
 
     autoChestBtn.MouseButton1Click:Connect(function()
@@ -10128,6 +10067,51 @@ local okHalo, errHalo = pcall(function()
             autoChestBtn.BackgroundColor3 = Color3.fromRGB(40, 70, 110)
             autoChestBtn.Text = "[A] AUTO KEY→HALO: OFF"
             status.Text = "Auto canje detenido."
+        end
+    end)
+
+    -- Capturar la llamada real que hace el juego al usar la máquina
+    captureBtn.MouseButton1Click:Connect(function()
+        if not exchangeRemote then
+            status.Text = "ExchangeHaloDrawItem no existe."
+            return
+        end
+        local function ser(v, d)
+            d = d or 0
+            if d > 3 then return "..." end
+            if type(v) == "table" then
+                local p = {}
+                for k, val in pairs(v) do
+                    if #p < 20 then p[#p + 1] = tostring(k) .. "=" .. ser(val, d + 1) end
+                end
+                return "{" .. table.concat(p, ", ") .. "}"
+            end
+            return tostring(v)
+        end
+        local hookOld = nil
+        local ok = pcall(function()
+            local orig = exchangeRemote.InvokeServer
+            local hook
+            hook = function(self, ...)
+                local args = { ... }
+                local txt = "CAPTURADO: " .. ser(args)
+                out.Text = txt .. "\n" .. out.Text
+                out.Size = UDim2.new(1, -20, 0, math.max(90, #out.Text / 60 * 12 + 30))
+                page.CanvasSize = UDim2.new(0, 0, 0, 386 + out.Size.Y.Offset + 30)
+                if hookOld then return hookOld(self, ...) end
+                return orig(self, ...)
+            end
+            hookOld = orig
+            if hookfunction then
+                hookfunction(orig, hook)
+            else
+                exchangeRemote.InvokeServer = hook
+            end
+        end)
+        if ok then
+            status.Text = "Capturando. Usá la máquina de halos UNA vez."
+        else
+            status.Text = "No se pudo enganchar. Usá [?] Probar key."
         end
     end)
 
@@ -10280,7 +10264,7 @@ local okHalo, errHalo = pcall(function()
             lines[#lines + 1] = "  " .. h.id .. " | " .. h.desc .. " | " .. tag
         end
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(480, #lines * 11 + 430))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(540, #lines * 11 + 490))
         status.Text = "Listado listo. Usa [=] Copiar lista."
     end)
 
@@ -10368,7 +10352,7 @@ local okHalo, errHalo = pcall(function()
         for i = 1, math.min(#found, 20) do lines[#lines + 1] = "  " .. found[i] end
 
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(480, #lines * 12 + 430))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(540, #lines * 12 + 490))
         status.TextColor3 = cyan
         status.Text = "Consulta lista. Copia con [=]."
     end)
