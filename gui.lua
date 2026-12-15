@@ -10593,7 +10593,12 @@ local okRR, errRR = pcall(function()
             status.Text = "Auto reroll iniciado."
             task.spawn(function()
                 while rrOn and page.Parent do
-                    doReroll()
+                    -- TURBO dispara varias llamadas en paralelo; InvokeServer espera
+                    -- al servidor, así que con una sola call "0.15s" se sentía normal.
+                    local burst = (speedIndex == 3 and 4) or (speedIndex == 2 and 2) or 1
+                    for _ = 1, burst do
+                        task.spawn(function() doReroll() end)
+                    end
                     task.wait(speedModes[speedIndex].delay)
                 end
             end)
