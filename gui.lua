@@ -10055,6 +10055,8 @@ local okHalo, errHalo = pcall(function()
             if ok and res ~= nil then chestPayloadIdx = i end
         end
         out.Text = table.concat(lines, "\n")
+        out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
+        page.CanvasSize = UDim2.new(0, 0, 0, 356 + out.Size.Y.Offset + 30)
         if chestPayloadIdx then
             status.Text = "Payload " .. chestPayloadIdx .. " dio respuesta. Revisá el cuadro."
         else
