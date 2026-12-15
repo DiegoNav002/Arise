@@ -9860,26 +9860,26 @@ local okHalo, errHalo = pcall(function()
     mk(moneyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local chestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 396),
-        BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[C] Chest: 1 Bronze ▾",
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 296),
+        BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[K] Key: 1 Bronze ▾",
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(chestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
     local testChestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0.52, 0, 0, 396),
-        BackgroundColor3 = Color3.fromRGB(100, 60, 90), Text = "[?] Probar canje",
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0.52, 0, 0, 296),
+        BackgroundColor3 = Color3.fromRGB(100, 60, 90), Text = "[?] Probar key",
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(testChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
     local autoChestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 426),
-        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[A] AUTO CANJE: OFF",
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 326),
+        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[A] AUTO KEY→HALO: OFF",
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(autoChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local out = mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 300),
+        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 356),
         BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
         TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
@@ -10020,7 +10020,7 @@ local okHalo, errHalo = pcall(function()
         }
     end
     local function doExchange()
-        if not exchangeRemote or not chestPayloadIdx then return false, "Canje no probado" end
+        if not exchangeRemote or not chestPayloadIdx then return false, "Key no probada" end
         local p = chestPayloads(chestType, 1)[chestPayloadIdx]
         if not p then return false, "Payload inválido" end
         local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
@@ -10029,9 +10029,9 @@ local okHalo, errHalo = pcall(function()
 
     chestBtn.MouseButton1Click:Connect(function()
         chestType = (chestType % 4) + 1
-        chestBtn.Text = "[C] Chest: " .. chestType .. " " .. chestNames[chestType] .. " ▾"
+        chestBtn.Text = "[K] Key: " .. chestType .. " " .. chestNames[chestType] .. " ▾"
         chestPayloadIdx = nil
-        status.Text = "Chest seleccionado: " .. chestNames[chestType] .. ". Prueba el canje."
+        status.Text = "Key seleccionada: " .. chestNames[chestType] .. ". Prueba la key."
     end)
 
     testChestBtn.MouseButton1Click:Connect(function()
@@ -10049,7 +10049,7 @@ local okHalo, errHalo = pcall(function()
         end
         out.Text = table.concat(lines, "\n")
         if chestPayloadIdx then
-            status.Text = "Payload " .. chestPayloadIdx .. " funcionó. Ya podés usar AUTO CANJE."
+            status.Text = "Payload " .. chestPayloadIdx .. " funcionó. Ya podés usar AUTO KEY→HALO."
         else
             status.Text = "Ningún payload funcionó. Probá con otra chest."
         end
@@ -10059,12 +10059,12 @@ local okHalo, errHalo = pcall(function()
         autoChestOn = not autoChestOn
         if autoChestOn then
             autoChestBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-            autoChestBtn.Text = "[A] AUTO CANJE: ON"
+            autoChestBtn.Text = "[A] AUTO KEY→HALO: ON"
             task.spawn(function()
                 while autoChestOn and page.Parent do
                     local ok, res = doExchange()
                     if ok then
-                        status.Text = "Canje " .. chestNames[chestType] .. ": " .. tostring(res)
+                        status.Text = "Key " .. chestNames[chestType] .. ": " .. tostring(res)
                     else
                         status.Text = tostring(res)
                     end
@@ -10073,7 +10073,7 @@ local okHalo, errHalo = pcall(function()
             end)
         else
             autoChestBtn.BackgroundColor3 = Color3.fromRGB(40, 70, 110)
-            autoChestBtn.Text = "[A] AUTO CANJE: OFF"
+            autoChestBtn.Text = "[A] AUTO KEY→HALO: OFF"
             status.Text = "Auto canje detenido."
         end
     end)
