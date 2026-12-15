@@ -10774,15 +10774,29 @@ local okOrn, errOrn = pcall(function()
     })
     mk(ornSpeedBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
+    local autoFlagBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 190),
+        BackgroundColor3 = Color3.fromRGB(70, 60, 40), Text = "[S] isAuto: false ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(autoFlagBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
     local rs3 = game:GetService("ReplicatedStorage")
     local remotes3 = rs3:FindFirstChild("Remotes")
     local ornRemote = remotes3 and remotes3:FindFirstChild("RerollOrnament")
     local ornOn = false
     local ornCount = 0
+    local ornIsAuto = false
+
+    autoFlagBtn.MouseButton1Click:Connect(function()
+        ornIsAuto = not ornIsAuto
+        autoFlagBtn.Text = "[S] isAuto: " .. tostring(ornIsAuto) .. " ▾"
+        status.Text = "isAuto = " .. tostring(ornIsAuto)
+    end)
     local ornSpeeds = {
         { name = "Normal", delay = 1.0, burst = 1 },
         { name = "Rápida", delay = 0.4, burst = 2 },
-        { name = "TURBO",  delay = 0.12, burst = 4 },
+        { name = "TURBO",  delay = 0.08, burst = 5 },
     }
     local ornSpeedIndex = 1
 
@@ -10802,16 +10816,21 @@ local okOrn, errOrn = pcall(function()
     local function doOrn()
         if not ornRemote then status.Text = "RerollOrnament no existe." return false end
         local id = tonumber(idBox.Text) or machines[mIndex].id
-        local ok, res = pcall(function()
-            return ornRemote:InvokeServer({ machineId = id, isAuto = false })
+        ornCount = ornCount + 1
+        local n = ornCount
+        status.Text = "Rerollando #" .. n .. " (máquina " .. id .. ")..."
+        -- No bloquear el bucle esperando la respuesta del servidor
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return ornRemote:InvokeServer({ machineId = id, isAuto = ornIsAuto })
+            end)
+            if ok then
+                status.Text = "Ornamento #" .. n .. " (máquina " .. id .. "): " .. tostring(res)
+            else
+                status.Text = "ERR: " .. tostring(res)
+            end
         end)
-        if ok then
-            ornCount = ornCount + 1
-            status.Text = "Ornamento #" .. ornCount .. " (máquina " .. id .. "): " .. tostring(res)
-        else
-            status.Text = "ERR: " .. tostring(res)
-        end
-        return ok
+        return true
     end
 
     toggleBtn.MouseButton1Click:Connect(function()
