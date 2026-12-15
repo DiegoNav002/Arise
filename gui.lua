@@ -11033,6 +11033,14 @@ local okOrn, errOrn = pcall(function()
     }
     local mIndex = 1
     local runAll = false
+
+    -- Si una máquina no tiene con qué (keys/materiales), se desactiva sola
+    -- y se reintenta a los 20 s.
+    local machineState = {}
+    for _, m in ipairs(machines) do
+        machineState[m.id] = { disabled = false, disabledAt = 0, lastMsg = "" }
+    end
+
     local allBtn = mk(page, "TextButton", {
         Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 222),
         BackgroundColor3 = Color3.fromRGB(70, 60, 40), Text = "[7] TODAS LAS MAQUINAS: OFF",
@@ -11111,6 +11119,11 @@ local okOrn, errOrn = pcall(function()
         if runAll then
             allBtn.BackgroundColor3 = Color3.fromRGB(150, 120, 40)
             allBtn.Text = "[7] TODAS LAS MAQUINAS: ON"
+            -- Reactivar todas al encender
+            for _, m in ipairs(machines) do
+                local st = machineState[m.id]
+                if st then st.disabled = false end
+            end
             status.Text = "Se usarán las 7 máquinas."
         else
             allBtn.BackgroundColor3 = Color3.fromRGB(70, 60, 40)
@@ -11119,32 +11132,71 @@ local okOrn, errOrn = pcall(function()
         end
     end)
 
-    local function doOrnOne(id, label)
+    local RETRY_AFTER = 20
+
+    local function looksLikeError(res)
+        if type(res) ~= "string" then return false end
+        local s = string.lower(res)
+        return s:find("fail") or s:find("error") or s:find("cannot") or s:find("can't")
+            or s:find("not enough") or s:find("insufficient") or res:find("不足")
+    end
+
+    local function doOrnOne(id, label, showStatus)
         task.spawn(function()
             local ok, res = pcall(function()
                 return ornRemote:InvokeServer({ machineId = id, isAuto = ornIsAuto })
             end)
-            if ok then
-                status.Text = label .. " (" .. id .. "): " .. tostring(res)
-            else
-                status.Text = label .. " ERR: " .. tostring(res)
+            local st = machineState[id]
+            local failed = (not ok) or looksLikeError(res)
+            if failed and st then
+                st.disabled = true
+                st.disabledAt = tick()
+                st.lastMsg = tostring(res)
+            elseif st then
+                st.disabled = false
+            end
+            if showStatus then
+                if failed then
+                    status.Text = label .. " FALLO: " .. tostring(res):sub(1, 70)
+                else
+                    status.Text = label .. " (" .. id .. "): " .. tostring(res)
+                end
             end
         end)
+    end
+
+    local function activeMachines()
+        local list = {}
+        for _, m in ipairs(machines) do
+            local st = machineState[m.id]
+            if st and st.disabled and (tick() - st.disabledAt) > RETRY_AFTER then
+                st.disabled = false
+            end
+            if not st or not st.disabled then
+                list[#list + 1] = m
+            end
+        end
+        return list
     end
 
     local function doOrn()
         if not ornRemote then status.Text = "RerollOrnament no existe." return false end
         ornCount = ornCount + 1
         local n = ornCount
-        status.Text = "Rerollando #" .. n .. "..."
         if runAll then
-            -- Dispara las 7 máquinas a la vez
-            for _, m in ipairs(machines) do
-                doOrnOne(m.id, m.name)
+            local list = activeMachines()
+            if #list == 0 then
+                status.Text = "Ninguna máquina disponible. Revisá keys/materiales."
+                return false
             end
+            for _, m in ipairs(list) do
+                doOrnOne(m.id, m.name, false)
+            end
+            status.Text = "Reroll #" .. n .. " · " .. #list .. "/" .. #machines .. " máquinas activas"
         else
             local id = tonumber(idBox.Text) or machines[mIndex].id
-            doOrnOne(id, machines[mIndex].name)
+            status.Text = "Rerollando #" .. n .. "..."
+            doOrnOne(id, machines[mIndex].name, true)
         end
         return true
     end
