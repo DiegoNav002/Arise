@@ -9776,7 +9776,7 @@ local okHalo, errHalo = pcall(function()
         Name = "ENKY_HaloPage", Size = UDim2.new(1, -156, 1, -40),
         Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
         BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
-        CanvasSize = UDim2.new(0, 0, 0, 420)
+        CanvasSize = UDim2.new(0, 0, 0, 480)
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
     local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
@@ -9858,6 +9858,25 @@ local okHalo, errHalo = pcall(function()
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(moneyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local chestBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 396),
+        BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[C] Chest: 1 Bronze ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(chestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local testChestBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0.52, 0, 0, 396),
+        BackgroundColor3 = Color3.fromRGB(100, 60, 90), Text = "[?] Probar canje",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(testChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local autoChestBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 426),
+        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[A] AUTO CANJE: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(autoChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local out = mk(page, "TextLabel", {
         Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 300),
@@ -9980,6 +9999,84 @@ local okHalo, errHalo = pcall(function()
         for n in tostring(str or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(n) end
         return ids
     end
+
+    -- Canje de chests (HaloType: 1 Bronze, 2 gold, 3 diamond, 4 Secret)
+    local exchangeRemote = remotes and remotes:FindFirstChild("ExchangeHaloDrawItem")
+    local chestNames = { "Bronze", "gold", "diamond", "Secret" }
+    local chestCosts = { [1] = 10162, [2] = 10163, [3] = 10164, [4] = 10894 }
+    local chestType = 1
+    local chestPayloadIdx = nil
+    local autoChestOn = false
+
+    local function chestPayloads(ht, n)
+        return {
+            { haloType = ht },
+            { haloType = ht, count = n },
+            { haloType = ht, num = n },
+            { haloType = ht, amount = n },
+            { haloType = ht, Count = n },
+            { haloType = ht, count = n, itemId = chestCosts[ht] },
+            { haloType = ht, itemId = chestCosts[ht] },
+        }
+    end
+    local function doExchange()
+        if not exchangeRemote or not chestPayloadIdx then return false, "Canje no probado" end
+        local p = chestPayloads(chestType, 1)[chestPayloadIdx]
+        if not p then return false, "Payload inválido" end
+        local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
+        return ok, res
+    end
+
+    chestBtn.MouseButton1Click:Connect(function()
+        chestType = (chestType % 4) + 1
+        chestBtn.Text = "[C] Chest: " .. chestType .. " " .. chestNames[chestType] .. " ▾"
+        chestPayloadIdx = nil
+        status.Text = "Chest seleccionado: " .. chestNames[chestType] .. ". Prueba el canje."
+    end)
+
+    testChestBtn.MouseButton1Click:Connect(function()
+        if not exchangeRemote then
+            status.Text = "ExchangeHaloDrawItem no existe."
+            return
+        end
+        local lines = {}
+        for i, p in ipairs(chestPayloads(chestType, 1)) do
+            local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
+            local parts = {}
+            for k, v in pairs(p) do parts[#parts + 1] = k .. "=" .. tostring(v) end
+            lines[#lines + 1] = i .. ") {" .. table.concat(parts, ", ") .. "} -> " .. (ok and tostring(res) or "ERR " .. tostring(res))
+            if ok then chestPayloadIdx = i break end
+        end
+        out.Text = table.concat(lines, "\n")
+        if chestPayloadIdx then
+            status.Text = "Payload " .. chestPayloadIdx .. " funcionó. Ya podés usar AUTO CANJE."
+        else
+            status.Text = "Ningún payload funcionó. Probá con otra chest."
+        end
+    end)
+
+    autoChestBtn.MouseButton1Click:Connect(function()
+        autoChestOn = not autoChestOn
+        if autoChestOn then
+            autoChestBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+            autoChestBtn.Text = "[A] AUTO CANJE: ON"
+            task.spawn(function()
+                while autoChestOn and page.Parent do
+                    local ok, res = doExchange()
+                    if ok then
+                        status.Text = "Canje " .. chestNames[chestType] .. ": " .. tostring(res)
+                    else
+                        status.Text = tostring(res)
+                    end
+                    task.wait(3)
+                end
+            end)
+        else
+            autoChestBtn.BackgroundColor3 = Color3.fromRGB(40, 70, 110)
+            autoChestBtn.Text = "[A] AUTO CANJE: OFF"
+            status.Text = "Auto canje detenido."
+        end
+    end)
 
     -- El botón de dinero aplica el halo de una vez, aunque el auto esté apagado
     moneyBtn.MouseButton1Click:Connect(function()
@@ -10129,7 +10226,7 @@ local okHalo, errHalo = pcall(function()
             lines[#lines + 1] = "  " .. h.id .. " | " .. h.desc .. " | " .. tag
         end
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(420, #lines * 11 + 370))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(480, #lines * 11 + 430))
         status.Text = "Listado listo. Usa [=] Copiar lista."
     end)
 
@@ -10217,7 +10314,7 @@ local okHalo, errHalo = pcall(function()
         for i = 1, math.min(#found, 20) do lines[#lines + 1] = "  " .. found[i] end
 
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(420, #lines * 12 + 370))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(480, #lines * 12 + 430))
         status.TextColor3 = cyan
         status.Text = "Consulta lista. Copia con [=]."
     end)
