@@ -9879,18 +9879,66 @@ local okHalo, errHalo = pcall(function()
         return false, "UseHalo rechazó el ID " .. id
     end
 
+    -- Config real del juego: PropType 21 = DMG, PropType 1 = Coins
+    local haloCfg = {}
+    pcall(function()
+        for _, o in ipairs(RS:GetDescendants()) do
+            if o:IsA("ModuleScript") and o.Name == "Halo" then
+                local cfg = require(o)
+                if type(cfg) == "table" then haloCfg = cfg break end
+            end
+        end
+    end)
+
+    local owned = {}
+    pcall(function()
+        local ev = remotes and remotes:FindFirstChild("UpdateHaloData")
+        if ev then
+            ev.OnClientEvent:Connect(function(payload)
+                pcall(function()
+                    if type(payload) ~= "table" then return end
+                    local group = payload[1] or payload
+                    for k, v in pairs(group) do
+                        local id = v.id or tonumber(tostring(k):match("%d+"))
+                        if id and v.isExsit then owned[id] = true end
+                    end
+                end)
+            end)
+        end
+    end)
+
+    local bufferRemote = remotes and remotes:FindFirstChild("BufferHalo")
+    local function callHalo(r, id)
+        if not r or not id then return false end
+        return pcall(function()
+            if r:IsA("RemoteFunction") then r:InvokeServer(id) else r:FireServer(id) end
+        end)
+    end
+    local function bestIds(prop)
+        local list = {}
+        for id in pairs(owned) do
+            local c = haloCfg[id]
+            if c and c.PropType == prop then
+                list[#list + 1] = { id = id, val = tonumber(c.PropValue) or 0 }
+            end
+        end
+        table.sort(list, function(a, b) return a.val > b.val end)
+        return list[1] and list[1].id, list[2] and list[2].id
+    end
+
     local autoOn = false
     local currentMode = ""
-    local function setMode(mode, id)
+    local function setPair(mode, equipId, bufferId)
         if currentMode == mode then return end
-        local ok, msg = useHalo(id)
-        if ok then
+        local okE = callHalo(useRemote, equipId)
+        local okB = callHalo(bufferRemote, bufferId or equipId)
+        if okE or okB then
             currentMode = mode
             status.TextColor3 = cyan
-            status.Text = "Halo " .. mode .. " activado → " .. msg
+            status.Text = "Halo " .. mode .. ": equip=" .. tostring(equipId) .. " buffer=" .. tostring(bufferId or equipId)
         else
             status.TextColor3 = Color3.fromRGB(255, 120, 120)
-            status.Text = msg
+            status.Text = "No se pudo activar el halo " .. mode
         end
     end
 
@@ -9907,16 +9955,15 @@ local okHalo, errHalo = pcall(function()
                     if hum and hum.MaxHealth > 0 then
                         local pct = (hum.Health / hum.MaxHealth) * 100
                         local limit = tonumber(hpBox.Text) or 35
-                        local mId = money.Text
-                        local d1 = dmg1.Text
-                        local d2 = dmg2.Text
-                        if pct <= limit and mId ~= "" then
-                            setMode("dinero", mId)
-                        elseif d1 ~= "" or d2 ~= "" then
-                            local id = (currentMode == "daño1" and d2 ~= "") and d2 or d1
-                            if id ~= "" then
-                                setMode(id == d1 and "daño1" or "daño2", id)
-                            end
+                        local bestD1, bestD2 = bestIds(21)  -- DMG
+                        local bestMoney = bestIds(1)       -- Coins
+                        local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1
+                        local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1
+                        local equipMoney = (money.Text ~= "" and tonumber(money.Text)) or bestMoney
+                        if pct <= limit and equipMoney then
+                            setPair("dinero", equipMoney, equipMoney)
+                        elseif equipDmg then
+                            setPair("daño", equipDmg, bufferDmg)
                         end
                     end
                     task.wait(0.5)
