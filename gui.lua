@@ -9938,20 +9938,6 @@ local okHalo, errHalo = pcall(function()
     local lastApplyTick = 0
     local forceMoney = false
 
-    moneyBtn.MouseButton1Click:Connect(function()
-        forceMoney = not forceMoney
-        currentMode = ""
-        if forceMoney then
-            moneyBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-            moneyBtn.Text = "[M] FORZAR DINERO: ON"
-            status.Text = "Modo dinero forzado."
-        else
-            moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
-            moneyBtn.Text = "[M] FORZAR DINERO: OFF"
-            status.Text = "Modo dinero desactivado."
-        end
-    end)
-
     local function setPair(mode, equipId, bufferId)
         -- Reaplicar cada 5 s aunque ya esté en ese modo (por si quitaron el halo)
         if currentMode == mode and (tick() - lastApplyTick) < 5 then return end
@@ -9967,6 +9953,22 @@ local okHalo, errHalo = pcall(function()
             status.Text = "No se pudo activar el halo " .. mode
         end
     end
+
+    -- El botón de dinero aplica el halo de una vez, aunque el auto esté apagado
+    moneyBtn.MouseButton1Click:Connect(function()
+        forceMoney = not forceMoney
+        currentMode = ""
+        if forceMoney then
+            moneyBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+            moneyBtn.Text = "[M] FORZAR DINERO: ON"
+            local mid = (money.Text ~= "" and tonumber(money.Text)) or bestIds(1) or 1
+            setPair("dinero", mid, mid)
+        else
+            moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
+            moneyBtn.Text = "[M] FORZAR DINERO: OFF"
+            status.Text = "Modo dinero desactivado."
+        end
+    end)
 
     autoBtn.MouseButton1Click:Connect(function()
         autoOn = not autoOn
