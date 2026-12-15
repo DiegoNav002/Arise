@@ -10034,7 +10034,7 @@ local okHalo, errHalo = pcall(function()
                             status.Text = "Sin halos detectados. Usando 2/5 (daño) y 1 (dinero) o poné IDs."
                         end
                         local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1 or 2
-                        local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1 or 5
+                        local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or 5
                         local mIds = parseIds(money.Text)
                         local equipMoney = mIds[1] or bestMoney or 1
                         local bufferMoney = mIds[2] or bestMoney2 or equipMoney
