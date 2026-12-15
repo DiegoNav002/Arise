@@ -2689,6 +2689,20 @@ pcall(function()
     end
 end)
 
+-- Limpiar una GUI vieja del mismo nombre (evita carteles de errores anteriores)
+pcall(function()
+    local plrGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    for _, root in ipairs({ plrGui, game:GetService("CoreGui") }) do
+        if root then
+            for _, g in ipairs(root:GetChildren()) do
+                if g:IsA("ScreenGui") and g.Name == "AriseCompleteHubGUI" then
+                    g:Destroy()
+                end
+            end
+        end
+    end
+end)
+
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "AriseCompleteHubGUI"
 ScreenGui.ResetOnSpawn = false
