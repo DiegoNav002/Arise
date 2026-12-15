@@ -10052,14 +10052,26 @@ local okHalo, errHalo = pcall(function()
             return
         end
         local lines = {}
+        local changed = false
+        local conns = {}
+        for _, nm in ipairs({ "UpdateHaloData", "UpdateHaloMaxDraw" }) do
+            local ev = remotes and remotes:FindFirstChild(nm)
+            if ev then
+                conns[#conns + 1] = ev.OnClientEvent:Connect(function() changed = true end)
+            end
+        end
         for i, p in ipairs(chestPayloads(chestType, 1)) do
+            changed = false
             local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
+            task.wait(0.15)
             local parts = {}
             for k, v in pairs(p) do parts[#parts + 1] = k .. "=" .. tostring(v) end
             local txt = ok and tostring(res) or ("ERR " .. tostring(res))
+            if changed then txt = txt .. " | EVENTO OK" end
             lines[#lines + 1] = i .. ") {" .. table.concat(parts, ", ") .. "} -> " .. txt
-            if ok and res ~= nil then chestPayloadIdx = i end
+            if changed then chestPayloadIdx = i break end
         end
+        for _, c in ipairs(conns) do c:Disconnect() end
         out.Text = table.concat(lines, "\n")
         out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
         page.CanvasSize = UDim2.new(0, 0, 0, 356 + out.Size.Y.Offset + 30)
