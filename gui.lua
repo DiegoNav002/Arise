@@ -10020,6 +10020,7 @@ local okHalo, errHalo = pcall(function()
             refreshBest()
             local warned = false
             local noEnemyTime = 0
+            local lastGuid, lastHp, lastHpT, dps = nil, nil, 0, 0
             task.spawn(function()
                 while autoOn and page.Parent do
                     local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -10038,30 +10039,47 @@ local okHalo, errHalo = pcall(function()
                         local equipMoney = mIds[1] or bestMoney or 1
                         local bufferMoney = mIds[2] or bestMoney2 or equipMoney
 
-                        -- Si no quedan enemigos cerca, es momento de farmear/lootear:
-                        -- pasar al halo de dinero aunque la vida esté llena.
-                        local hasEnemy = false
+                        -- Predicción: medir la vida del NPC y el daño que le hacemos
+                        -- para cambiar a halo de dinero justo antes de que muera.
+                        local curGuid, curHp = nil, nil
                         pcall(function()
                             if OPT and OPT.sb and OPT.sb.getSortedEnemies then
                                 local hrp2 = getRootPart()
                                 local enemies = OPT.sb.getSortedEnemies(hrp2 and hrp2.Position)
-                                hasEnemy = (enemies and #enemies > 0) or false
+                                if enemies and #enemies > 0 then
+                                    local e = enemies[1]
+                                    curGuid, curHp = e.guid or e.name, tonumber(e.hp)
+                                end
                             end
                         end)
-                        if hasEnemy then
+
+                        local nowT = tick()
+                        local ttl = math.huge -- tiempo estimado para matar al NPC
+                        if curGuid and curHp and curHp > 0 then
                             noEnemyTime = 0
+                            if lastGuid == curGuid and lastHp and curHp < lastHp then
+                                local dt = math.max(nowT - lastHpT, 0.05)
+                                local inst = (lastHp - curHp) / dt
+                                dps = (dps * 0.6) + (inst * 0.4)
+                            elseif lastGuid ~= curGuid then
+                                dps = 0
+                            end
+                            if dps > 0 then ttl = curHp / dps end
+                            lastGuid, lastHp, lastHpT = curGuid, curHp, nowT
                         else
-                            noEnemyTime = noEnemyTime + 0.5
+                            noEnemyTime = noEnemyTime + 0.25
+                            lastGuid, lastHp = nil, nil
                         end
 
-                        local wantMoney = forceMoney or (pct <= limit) or (noEnemyTime >= 2)
+                        local aboutToKill = (ttl <= 1.2)
+                        local wantMoney = forceMoney or (pct <= limit) or (noEnemyTime >= 1.5) or aboutToKill
                         if wantMoney and equipMoney then
                             setPair("dinero", equipMoney, bufferMoney)
                         elseif equipDmg then
                             setPair("daño", equipDmg, bufferDmg)
                         end
                     end
-                    task.wait(0.5)
+                    task.wait(0.25)
                 end
             end)
         else
