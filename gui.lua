@@ -9921,16 +9921,29 @@ local okHalo, errHalo = pcall(function()
             if r:IsA("RemoteFunction") then r:InvokeServer(id) else r:FireServer(id) end
         end)
     end
+    -- UpdateHaloData solo manda los halos que cambiaron, no el inventario completo.
+    -- Por eso se prueba UseHalo(id) de mayor a menor valor para descubrir cuáles tenés.
     local function bestIds(prop)
         local list = {}
-        for id in pairs(owned) do
-            local c = haloCfg[id]
-            if c and c.PropType == prop then
-                list[#list + 1] = { id = id, val = tonumber(c.PropValue) or 0 }
+        for id, c in pairs(haloCfg) do
+            if c.PropType == prop then
+                list[#list + 1] = { id = tonumber(id) or id, val = tonumber(c.PropValue) or 0 }
             end
         end
         table.sort(list, function(a, b) return a.val > b.val end)
-        return list[1] and list[1].id, list[2] and list[2].id
+        local found = {}
+        for _, e in ipairs(list) do
+            if #found >= 2 then break end
+            local ok, res = pcall(function() return useRemote:InvokeServer(e.id) end)
+            if ok and res == true then found[#found + 1] = e.id end
+        end
+        return found[1], found[2]
+    end
+
+    local cachedD1, cachedD2, cachedMoney
+    local function refreshBest()
+        cachedD1, cachedD2 = bestIds(21)  -- daño
+        cachedMoney = bestIds(1)         -- coins
     end
 
     local autoOn = false
@@ -9961,7 +9974,8 @@ local okHalo, errHalo = pcall(function()
         if forceMoney then
             moneyBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
             moneyBtn.Text = "[M] FORZAR DINERO: ON"
-            local mid = (money.Text ~= "" and tonumber(money.Text)) or bestIds(1) or 1
+            if not cachedMoney then refreshBest() end
+            local mid = (money.Text ~= "" and tonumber(money.Text)) or cachedMoney or 1
             setPair("dinero", mid, mid)
         else
             moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
@@ -9983,6 +9997,7 @@ local okHalo, errHalo = pcall(function()
                 if bufferRemote then bufferRemote:InvokeServer(1) end
             end)
             task.wait(0.5)
+            refreshBest()
             local warned = false
             local noEnemyTime = 0
             task.spawn(function()
@@ -9991,8 +10006,8 @@ local okHalo, errHalo = pcall(function()
                     if hum and hum.MaxHealth > 0 then
                         local pct = (hum.Health / hum.MaxHealth) * 100
                         local limit = tonumber(hpBox.Text) or 35
-                        local bestD1, bestD2 = bestIds(21)  -- DMG
-                        local bestMoney = bestIds(1)       -- Coins
+                        local bestD1, bestD2 = cachedD1, cachedD2  -- DMG
+                        local bestMoney = cachedMoney              -- Coins
                         if not bestD1 and not warned then
                             warned = true
                             status.Text = "Sin halos detectados. Usando 2/5 (daño) y 1 (dinero) o poné IDs."
