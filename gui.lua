@@ -9991,7 +9991,7 @@ local okHalo, errHalo = pcall(function()
             if not cachedMoney then refreshBest() end
             local ids = parseIds(money.Text)
             local m1 = ids[1] or cachedMoney or 1
-            local m2 = ids[2] or cachedMoney2 or m1
+            local m2 = ids[2] or cachedMoney2
             setPair("dinero", m1, m2)
         else
             moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
@@ -10037,7 +10037,7 @@ local okHalo, errHalo = pcall(function()
                         local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or 5
                         local mIds = parseIds(money.Text)
                         local equipMoney = mIds[1] or bestMoney or 1
-                        local bufferMoney = mIds[2] or bestMoney2 or equipMoney
+                        local bufferMoney = mIds[2] or bestMoney2
 
                         -- Predicción: medir la vida del NPC y el daño que le hacemos
                         -- para cambiar a halo de dinero justo antes de que muera.
