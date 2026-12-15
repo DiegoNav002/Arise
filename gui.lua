@@ -10072,6 +10072,26 @@ local okHalo, errHalo = pcall(function()
             if changed then chestPayloadIdx = i break end
         end
         for _, c in ipairs(conns) do c:Disconnect() end
+
+        -- Leer el módulo del juego para ver el payload exacto
+        pcall(function()
+            local m = RS:FindFirstChild("HaloExchangePanel", true)
+            if m and m:IsA("ModuleScript") then
+                local src = m.Source
+                if type(src) == "string" then
+                    local n = 0
+                    for line in src:gmatch("[^\n]+") do
+                        local low = line:lower()
+                        if low:find("exchangehalodrawitem") or low:find("halotype") then
+                            lines[#lines + 1] = "SRC " .. line:sub(1, 180)
+                            n = n + 1
+                            if n > 25 then break end
+                        end
+                    end
+                end
+            end
+        end)
+
         out.Text = table.concat(lines, "\n")
         out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
         page.CanvasSize = UDim2.new(0, 0, 0, 356 + out.Size.Y.Offset + 30)
