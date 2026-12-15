@@ -9926,7 +9926,7 @@ local okHalo, errHalo = pcall(function()
     local function bestIds(prop)
         local list = {}
         for id, c in pairs(haloCfg) do
-            if c.PropType == prop then
+            if type(c) == "table" and c.PropType == prop then
                 list[#list + 1] = { id = tonumber(id) or id, val = tonumber(c.PropValue) or 0 }
             end
         end
@@ -9940,10 +9940,10 @@ local okHalo, errHalo = pcall(function()
         return found[1], found[2]
     end
 
-    local cachedD1, cachedD2, cachedMoney
+    local cachedD1, cachedD2, cachedMoney, cachedMoney2
     local function refreshBest()
-        cachedD1, cachedD2 = bestIds(21)  -- daño
-        cachedMoney = bestIds(1)         -- coins
+        cachedD1, cachedD2 = bestIds(21)       -- daño
+        cachedMoney, cachedMoney2 = bestIds(1) -- coins
     end
 
     local autoOn = false
@@ -9967,6 +9967,12 @@ local okHalo, errHalo = pcall(function()
         end
     end
 
+    local function parseIds(str)
+        local ids = {}
+        for n in tostring(str or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(n) end
+        return ids
+    end
+
     -- El botón de dinero aplica el halo de una vez, aunque el auto esté apagado
     moneyBtn.MouseButton1Click:Connect(function()
         forceMoney = not forceMoney
@@ -9975,8 +9981,10 @@ local okHalo, errHalo = pcall(function()
             moneyBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
             moneyBtn.Text = "[M] FORZAR DINERO: ON"
             if not cachedMoney then refreshBest() end
-            local mid = (money.Text ~= "" and tonumber(money.Text)) or cachedMoney or 1
-            setPair("dinero", mid, mid)
+            local ids = parseIds(money.Text)
+            local m1 = ids[1] or cachedMoney or 1
+            local m2 = ids[2] or cachedMoney2 or m1
+            setPair("dinero", m1, m2)
         else
             moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
             moneyBtn.Text = "[M] FORZAR DINERO: OFF"
@@ -10007,14 +10015,16 @@ local okHalo, errHalo = pcall(function()
                         local pct = (hum.Health / hum.MaxHealth) * 100
                         local limit = tonumber(hpBox.Text) or 35
                         local bestD1, bestD2 = cachedD1, cachedD2  -- DMG
-                        local bestMoney = cachedMoney              -- Coins
+                        local bestMoney, bestMoney2 = cachedMoney, cachedMoney2  -- Coins
                         if not bestD1 and not warned then
                             warned = true
                             status.Text = "Sin halos detectados. Usando 2/5 (daño) y 1 (dinero) o poné IDs."
                         end
                         local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1 or 2
                         local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1 or 5
-                        local equipMoney = (money.Text ~= "" and tonumber(money.Text)) or bestMoney or 1
+                        local mIds = parseIds(money.Text)
+                        local equipMoney = mIds[1] or bestMoney or 1
+                        local bufferMoney = mIds[2] or bestMoney2 or equipMoney
 
                         -- Si no quedan enemigos cerca, es momento de farmear/lootear:
                         -- pasar al halo de dinero aunque la vida esté llena.
@@ -10034,7 +10044,7 @@ local okHalo, errHalo = pcall(function()
 
                         local wantMoney = forceMoney or (pct <= limit) or (noEnemyTime >= 2)
                         if wantMoney and equipMoney then
-                            setPair("dinero", equipMoney, equipMoney)
+                            setPair("dinero", equipMoney, bufferMoney)
                         elseif equipDmg then
                             setPair("daño", equipDmg, bufferDmg)
                         end
@@ -10070,6 +10080,24 @@ local okHalo, errHalo = pcall(function()
         lines[1] = "Halos/chests encontrados: " .. #names
         for i = 1, math.min(#names, 40) do lines[#lines + 1] = "  " .. names[i] end
         if #names == 0 then lines[#lines + 1] = "  (usa el detector [N] para ver los remotos halo)" end
+
+        -- Lista completa de halos del juego con sus IDs y efecto
+        lines[#lines + 1] = "--- HALOS (ID | efecto | tipo) ---"
+        local hlist = {}
+        for id, c in pairs(haloCfg) do
+            if type(c) == "table" then
+                hlist[#hlist + 1] = { id = tonumber(id) or id, desc = tostring(c.Desc or ""), pt = c.PropType or 0, val = tonumber(c.PropValue) or 0 }
+            end
+        end
+        table.sort(hlist, function(a, b)
+            if a.pt == b.pt then return a.val > b.val end
+            return a.pt < b.pt
+        end)
+        for i = 1, math.min(#hlist, 70) do
+            local h = hlist[i]
+            local tag = (h.pt == 1 and "COINS") or (h.pt == 21 and "DMG") or ("T" .. tostring(h.pt))
+            lines[#lines + 1] = "  " .. h.id .. " | " .. h.desc .. " | " .. tag
+        end
         out.Text = table.concat(lines, "\n")
         page.CanvasSize = UDim2.new(0, 0, 0, math.max(420, #lines * 11 + 370))
         status.Text = "Listado listo. Usa [=] Copiar lista."
