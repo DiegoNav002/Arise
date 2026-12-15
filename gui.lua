@@ -9494,6 +9494,9 @@ pcall(function()
 end)
 
 
+--[[ ==========================================================
+     DETECTOR DESACTIVADO (reemplazado por la sección TP)
+     ==========================================================
 -- ============================================================
 -- ENKY · NUEVA SECCION: buscador de clases / remotos automatizables
 -- ============================================================
@@ -9757,6 +9760,287 @@ if not okDet then
         lb.TextSize = 8
         lb.TextWrapped = true
         lb.Text = "DET ERROR: " .. tostring(errDet)
+        lb.ZIndex = 20
+    end)
+end
+========================================================== ]]
+
+
+-- ============================================================
+-- ENKY · SECCION TP (reemplaza al detector)
+-- Capturado del juego:
+--   LocalPlayerTeleport:FireServer({mapId=ID})
+--   StartLocalPlayerTeleport:FireServer({mapId=ID})
+--   LocalPlayerTeleportSuccess:InvokeServer({slotIndex=ID, mapId=ID, teleportId=N})
+-- ============================================================
+local okTP, errTP = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_TpNav",
+        Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 212),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[T] TP",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    local page = mk(MainFrame, "ScrollingFrame", {
+        Name = "ENKY_TpPage",
+        Size = UDim2.new(1, -156, 1, -40), Position = UDim2.new(0, 148, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(11, 17, 30), BorderSizePixel = 0,
+        Visible = false, ZIndex = 5, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(0, 0, 0, 320)
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[T] TELEPORT · BYPASS", TextColor3 = cyan,
+        Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
+        BackgroundTransparency = 1, Text = "Manda el TP directo al mapa, sin pasar por el gate.",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local status = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 48),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "TP: listo",
+        TextColor3 = cyan, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(status, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local box = mk(page, "TextBox", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "50303",
+        PlaceholderText = "Map ID", TextColor3 = white,
+        Font = Enum.Font.GothamBold, TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6
+    })
+    mk(box, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local goBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "[TP] Ir ahora",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(goBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local byBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 122),
+        BackgroundColor3 = Color3.fromRGB(60, 45, 90), Text = "[B] TP BYPASS (reintentar): OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(byBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local succBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 0, 156),
+        BackgroundColor3 = Color3.fromRGB(90, 50, 50), Text = "[S] Forzar success: OFF (riesgoso)",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(succBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local restoreBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 190),
+        BackgroundColor3 = Color3.fromRGB(40, 90, 60), Text = "[R] ANTI-BUG: restaurar TP normal",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
+    })
+    mk(restoreBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 80), Position = UDim2.new(0, 10, 0, 228),
+        BackgroundTransparency = 1,
+        Text = "Anti-bug: si el TP normal queda trabado después del bypass, pulsa [R]. Si sigue, rejoinea al servidor. El bypass con reintento NO invoca success; el [S] sí (es el que puede dejar el TP trabado).",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6
+    })
+
+    local rsT = game:GetService("ReplicatedStorage")
+    local remT = rsT:FindFirstChild("Remotes")
+    local tpEv    = remT and remT:FindFirstChild("LocalPlayerTeleport")
+    local startEv = remT and remT:FindFirstChild("StartLocalPlayerTeleport")
+    local succFn  = remT and remT:FindFirstChild("LocalPlayerTeleportSuccess")
+
+    local bypass, forceSucc = false, false
+    local tpId = 100
+    local stopFlag = false
+
+    -- Registrar el último success REAL del juego (para restaurar)
+    local lastReal = nil
+    if hookfunction and succFn then
+        pcall(function()
+            local old
+            old = hookfunction(succFn.InvokeServer, function(self, payload)
+                lastReal = payload
+                return old(self, payload)
+            end)
+        end)
+    end
+
+    local function currentMapId()
+        local id
+        pcall(function()
+            id = MapManager and MapManager.currentMapData
+                and MapManager.currentMapData.mapSlotInfo
+                and MapManager.currentMapData.mapSlotInfo.mapId
+        end)
+        return id or tonumber(box.Text) or 50303
+    end
+
+    local function fireTP(id)
+        if startEv then pcall(function() startEv:FireServer({ mapId = id }) end) end
+        if tpEv then pcall(function() tpEv:FireServer({ mapId = id }) end) end
+    end
+
+    local function doTP(goId)
+        local id = goId or tonumber(box.Text) or 50303
+        status.Text = "Enviando TP a " .. id .. "..."
+        fireTP(id)
+        if forceSucc and succFn then
+            tpId = tpId + 1
+            local myId = tpId
+            task.spawn(function()
+                task.wait(0.4)
+                local ok, res = pcall(function()
+                    return succFn:InvokeServer({ slotIndex = id, mapId = id, teleportId = myId })
+                end)
+                status.Text = "Success forzado #" .. myId .. ": "
+                    .. (ok and tostring(res) or ("ERR " .. tostring(res)))
+            end)
+        end
+    end
+
+    goBtn.MouseButton1Click:Connect(function() doTP() end)
+
+    byBtn.MouseButton1Click:Connect(function()
+        bypass = not bypass
+        if bypass then
+            byBtn.BackgroundColor3 = Color3.fromRGB(120, 80, 160)
+            byBtn.Text = "[B] TP BYPASS (reintentar): ON"
+            status.Text = "Reintentando TP cada 0.5 s..."
+            stopFlag = false
+            local id = tonumber(box.Text) or 50303
+            task.spawn(function()
+                for _ = 1, 20 do
+                    if not bypass or stopFlag then break end
+                    doTP(id)
+                    task.wait(0.5)
+                end
+                bypass = false
+                byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+                byBtn.Text = "[B] TP BYPASS (reintentar): OFF"
+            end)
+        else
+            byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+            byBtn.Text = "[B] TP BYPASS (reintentar): OFF"
+            status.Text = "Bypass detenido."
+        end
+    end)
+
+    succBtn.MouseButton1Click:Connect(function()
+        forceSucc = not forceSucc
+        if forceSucc then
+            succBtn.BackgroundColor3 = Color3.fromRGB(160, 60, 60)
+            succBtn.Text = "[S] Forzar success: ON (riesgoso)"
+            status.Text = "Forzar success ACTIVADO."
+        else
+            succBtn.BackgroundColor3 = Color3.fromRGB(90, 50, 50)
+            succBtn.Text = "[S] Forzar success: OFF (riesgoso)"
+            status.Text = "Forzar success desactivado."
+        end
+    end)
+
+    restoreBtn.MouseButton1Click:Connect(function()
+        stopFlag = true
+        bypass = false
+        forceSucc = false
+        byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+        byBtn.Text = "[B] TP BYPASS (reintentar): OFF"
+        succBtn.BackgroundColor3 = Color3.fromRGB(90, 50, 50)
+        succBtn.Text = "[S] Forzar success: OFF (riesgoso)"
+
+        local id = currentMapId()
+        status.Text = "Restaurando TP normal (mapa " .. id .. ")..."
+        fireTP(id)
+
+        -- Si el juego ya había hecho un success real, lo repetimos con el mismo formato
+        task.spawn(function()
+            task.wait(1.0)
+            if lastReal and succFn then
+                local ok, res = pcall(function()
+                    return succFn:InvokeServer({
+                        slotIndex = lastReal.slotIndex or id,
+                        mapId = lastReal.mapId or id,
+                        teleportId = lastReal.teleportId or 1
+                    })
+                end)
+                status.Text = "Restaurado con success real: "
+                    .. (ok and tostring(res) or ("ERR " .. tostring(res)))
+            else
+                status.Text = "TP normal reenviado. Si sigue trabado, rejoinea."
+            end
+        end)
+    end)
+
+    local function showThis()
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
+        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_HaloPage", "ENKY_RerollPage", "ENKY_OrnPage" }) do
+            local p = MainFrame:FindFirstChild(nm)
+            if p then p.Visible = false end
+        end
+        page.Visible = true
+        OPT.currentTab = 11
+    end
+    nav.MouseButton1Click:Connect(showThis)
+
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_HaloNav", "ENKY_RerollNav", "ENKY_OrnNav" }) do
+        local b = TabBar:FindFirstChild(nm)
+        if b then b.MouseButton1Click:Connect(function() page.Visible = false end) end
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 11 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okTP then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Size = UDim2.new(1, -12, 0, 40)
+        lb.Position = UDim2.new(0, 6, 1, -44)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "TP ERROR: " .. tostring(errTP)
         lb.ZIndex = 20
     end)
 end
@@ -10375,8 +10659,8 @@ local okHalo, errHalo = pcall(function()
         for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
         local pot = MainFrame:FindFirstChild("ENKY_PotionsPageFinal")
         if pot then pot.Visible = false end
-        local det = MainFrame:FindFirstChild("ENKY_DetectorPage")
-        if det then det.Visible = false end
+        local tpPage = MainFrame:FindFirstChild("ENKY_TpPage")
+        if tpPage then tpPage.Visible = false end
         page.Visible = true
         OPT.currentTab = 8
         local bar = TabBar:FindFirstChild("ENKYActiveBar")
@@ -10387,7 +10671,7 @@ local okHalo, errHalo = pcall(function()
     for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
         b.MouseButton1Click:Connect(function() page.Visible = false end)
     end
-    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav" }) do
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_TpNav" }) do
         local other = TabBar:FindFirstChild(nm)
         if other then other.MouseButton1Click:Connect(function() page.Visible = false end) end
     end
@@ -10448,12 +10732,11 @@ local okRR, errRR = pcall(function()
 
     -- Reacomodar los 9 botones del menú (espacio 32)
     local spacing = 32
-    local navList = {
-        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
-        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
-        TabBar:FindFirstChild("ENKY_DetectorNav"),
-        TabBar:FindFirstChild("ENKY_HaloNav"),
-    }
+    local navList = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_TpNav", "ENKY_HaloNav" }) do
+        local b = TabBar:FindFirstChild(nm)
+        if b then navList[#navList + 1] = b end
+    end
     local nav = mk(TabBar, "TextButton", {
         Name = "ENKY_RerollNav", Size = UDim2.new(1, -12, 0, 28),
         Position = UDim2.new(0, 6, 0, 8 + #navList * spacing),
@@ -10611,7 +10894,7 @@ local okRR, errRR = pcall(function()
 
     local function showThis()
         for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
-        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_DetectorPage", "ENKY_HaloPage" }) do
+        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_TpPage", "ENKY_HaloPage" }) do
             local p = MainFrame:FindFirstChild(nm)
             if p then p.Visible = false end
         end
@@ -10624,7 +10907,7 @@ local okRR, errRR = pcall(function()
     for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
         b.MouseButton1Click:Connect(function() page.Visible = false end)
     end
-    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav", "ENKY_HaloNav" }) do
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_TpNav", "ENKY_HaloNav" }) do
         local b = TabBar:FindFirstChild(nm)
         if b then b.MouseButton1Click:Connect(function() page.Visible = false end) end
     end
@@ -10672,13 +10955,11 @@ local okOrn, errOrn = pcall(function()
 
     -- 10 botones del menú, espaciado 28
     local spacing = 28
-    local navs = {
-        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
-        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
-        TabBar:FindFirstChild("ENKY_DetectorNav"),
-        TabBar:FindFirstChild("ENKY_HaloNav"),
-        TabBar:FindFirstChild("ENKY_RerollNav"),
-    }
+    local navs = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_TpNav", "ENKY_HaloNav", "ENKY_RerollNav" }) do
+        local b = TabBar:FindFirstChild(nm)
+        if b then navs[#navs + 1] = b end
+    end
     local nav = mk(TabBar, "TextButton", {
         Name = "ENKY_OrnNav", Size = UDim2.new(1, -12, 0, 26),
         Position = UDim2.new(0, 6, 0, 8 + #navs * spacing),
@@ -10894,7 +11175,7 @@ local okOrn, errOrn = pcall(function()
 
     local function showThis()
         for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
-        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_DetectorPage", "ENKY_HaloPage", "ENKY_RerollPage" }) do
+        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_TpPage", "ENKY_HaloPage", "ENKY_RerollPage" }) do
             local p = MainFrame:FindFirstChild(nm)
             if p then p.Visible = false end
         end
@@ -10907,7 +11188,7 @@ local okOrn, errOrn = pcall(function()
     for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
         b.MouseButton1Click:Connect(function() page.Visible = false end)
     end
-    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav", "ENKY_HaloNav", "ENKY_RerollNav" }) do
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_TpNav", "ENKY_HaloNav", "ENKY_RerollNav" }) do
         local b = TabBar:FindFirstChild(nm)
         if b then b.MouseButton1Click:Connect(function() page.Visible = false end) end
     end
@@ -10939,105 +11220,3 @@ if not okOrn then
     end)
 end
 
-
--- ============================================================
--- ENKY · TP BYPASS (Incursión)
--- Capturado del juego:
---   LocalPlayerTeleport:FireServer({mapId=ID})
---   StartLocalPlayerTeleport:FireServer({mapId=ID})
---   LocalPlayerTeleportSuccess:InvokeServer({slotIndex=ID, mapId=ID, teleportId=N})
--- ============================================================
-pcall(function()
-    local cyan  = Color3.fromRGB(0, 229, 255)
-    local white = Color3.new(1, 1, 1)
-
-    local box = Instance.new("TextBox", PageRaid)
-    box.Name = "ENKY_TpMapBox"
-    box.Size = UDim2.new(0.48, -6, 0, 24)
-    box.Position = UDim2.new(0, 0, 0, 212)
-    box.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
-    box.Text = "50303"
-    box.PlaceholderText = "Map ID"
-    box.TextColor3 = white
-    box.Font = Enum.Font.GothamBold
-    box.TextSize = 9
-    box.TextXAlignment = Enum.TextXAlignment.Center
-    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 5)
-
-    local goBtn = Instance.new("TextButton", PageRaid)
-    goBtn.Name = "ENKY_TpGoBtn"
-    goBtn.Size = UDim2.new(0.48, -6, 0, 24)
-    goBtn.Position = UDim2.new(0.5, 0, 0, 212)
-    goBtn.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
-    goBtn.Text = "[TP] Ir ahora"
-    goBtn.TextColor3 = white
-    goBtn.Font = Enum.Font.GothamBold
-    goBtn.TextSize = 9
-    Instance.new("UICorner", goBtn).CornerRadius = UDim.new(0, 5)
-
-    local byBtn = Instance.new("TextButton", PageRaid)
-    byBtn.Name = "ENKY_TpBypassBtn"
-    byBtn.Size = UDim2.new(1, 0, 0, 24)
-    byBtn.Position = UDim2.new(0, 0, 0, 240)
-    byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
-    byBtn.Text = "[B] TP BYPASS: OFF"
-    byBtn.TextColor3 = white
-    byBtn.Font = Enum.Font.GothamBold
-    byBtn.TextSize = 9
-    Instance.new("UICorner", byBtn).CornerRadius = UDim.new(0, 5)
-
-    local st = Instance.new("TextLabel", PageRaid)
-    st.Name = "ENKY_TpStatus"
-    st.Size = UDim2.new(1, 0, 0, 20)
-    st.Position = UDim2.new(0, 0, 0, 266)
-    st.BackgroundTransparency = 1
-    st.Text = "TP: listo"
-    st.TextColor3 = cyan
-    st.Font = Enum.Font.Gotham
-    st.TextSize = 8
-    st.TextXAlignment = Enum.TextXAlignment.Left
-    st.TextWrapped = true
-
-    local rsT = game:GetService("ReplicatedStorage")
-    local remT = rsT:FindFirstChild("Remotes")
-    local tpEv    = remT and remT:FindFirstChild("LocalPlayerTeleport")
-    local startEv = remT and remT:FindFirstChild("StartLocalPlayerTeleport")
-    local succFn  = remT and remT:FindFirstChild("LocalPlayerTeleportSuccess")
-
-    local bypass = false
-    local tpId = 100
-
-    local function doTP()
-        local id = tonumber(box.Text) or 50303
-        st.Text = "Enviando TP a " .. id .. "..."
-        if startEv then pcall(function() startEv:FireServer({ mapId = id }) end) end
-        if tpEv then pcall(function() tpEv:FireServer({ mapId = id }) end) end
-
-        if bypass and succFn then
-            tpId = tpId + 1
-            local myId = tpId
-            task.spawn(function()
-                task.wait(0.4)
-                local ok, res = pcall(function()
-                    return succFn:InvokeServer({ slotIndex = id, mapId = id, teleportId = myId })
-                end)
-                st.Text = "Bypass TP#" .. myId .. ": " .. (ok and tostring(res) or ("ERR " .. tostring(res)))
-            end)
-        end
-    end
-
-    goBtn.MouseButton1Click:Connect(doTP)
-
-    byBtn.MouseButton1Click:Connect(function()
-        bypass = not bypass
-        if bypass then
-            byBtn.BackgroundColor3 = Color3.fromRGB(120, 80, 160)
-            byBtn.Text = "[B] TP BYPASS: ON"
-            st.Text = "Bypass activado (usa teleportId propio)."
-        else
-            byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
-            byBtn.Text = "[B] TP BYPASS: OFF"
-            st.Text = "Bypass desactivado."
-        end
-    end)
-end)
