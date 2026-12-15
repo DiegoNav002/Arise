@@ -9906,15 +9906,20 @@ local okHalo, errHalo = pcall(function()
     end
 
     -- Config real del juego: PropType 21 = DMG, PropType 1 = Coins
+    -- Se carga solo cuando se usa (evita recorrer ReplicatedStorage al iniciar).
     local haloCfg = {}
-    pcall(function()
-        for _, o in ipairs(RS:GetDescendants()) do
-            if o:IsA("ModuleScript") and o.Name == "Halo" then
-                local cfg = require(o)
-                if type(cfg) == "table" then haloCfg = cfg break end
+    local haloCfgLoaded = false
+    local function ensureHaloCfg()
+        if haloCfgLoaded then return end
+        haloCfgLoaded = true
+        pcall(function()
+            local m = RS:FindFirstChild("Halo", true)
+            if m and m:IsA("ModuleScript") then
+                local cfg = require(m)
+                if type(cfg) == "table" then haloCfg = cfg end
             end
-        end
-    end)
+        end)
+    end
 
     local owned = {}
     pcall(function()
@@ -9943,6 +9948,7 @@ local okHalo, errHalo = pcall(function()
     -- UpdateHaloData solo manda los halos que cambiaron, no el inventario completo.
     -- Por eso se prueba UseHalo(id) de mayor a menor valor para descubrir cuáles tenés.
     local function bestIds(prop)
+        ensureHaloCfg()
         local list = {}
         for id, c in pairs(haloCfg) do
             if type(c) == "table" and c.PropType == prop then
@@ -10218,6 +10224,7 @@ local okHalo, errHalo = pcall(function()
         if #names == 0 then lines[#lines + 1] = "  (usa el detector [N] para ver los remotos halo)" end
 
         -- Lista completa de halos del juego con sus IDs y efecto
+        ensureHaloCfg()
         lines[#lines + 1] = "--- HALOS (ID | efecto | tipo) ---"
         local hlist = {}
         for id, c in pairs(haloCfg) do
