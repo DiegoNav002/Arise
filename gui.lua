@@ -10447,7 +10447,7 @@ local okRR, errRR = pcall(function()
         TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
     })
     mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ns = mk(nav, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+    local ns = mk(nav, "UIStroke", { Color =Color3.fromRGB(40, 90, 140) })
     ns.Thickness = 1
     ns.Transparency = 0.7
 
@@ -10477,7 +10477,7 @@ local okRR, errRR = pcall(function()
         CanvasSize = UDim2.new(0, 0, 0, 260)
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ps = mk(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+    local ps = mk(page, "UIStroke", { Color =Color3.fromRGB(30, 70, 110) })
     ps.Thickness = 1
     ps.Transparency = 0.65
 
