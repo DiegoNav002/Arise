@@ -10538,11 +10538,30 @@ local okRR, errRR = pcall(function()
     })
     mk(toggleBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
+    local speedBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 158),
+        BackgroundColor3 = Color3.fromRGB(60, 50, 90), Text = "[=] Velocidad: Normal ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(speedBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
     local rs2 = game:GetService("ReplicatedStorage")
     local remotes2 = rs2:FindFirstChild("Remotes")
     local rrRemote = remotes2 and remotes2:FindFirstChild("RerollHalo")
     local rrOn = false
     local rrCount = 0
+    local speedModes = {
+        { name = "Normal", delay = 1.5 },
+        { name = "Rápida", delay = 0.5 },
+        { name = "TURBO", delay = 0.15 },
+    }
+    local speedIndex = 1
+
+    speedBtn.MouseButton1Click:Connect(function()
+        speedIndex = (speedIndex % #speedModes) + 1
+        speedBtn.Text = "[=] Velocidad: " .. speedModes[speedIndex].name .. " ▾"
+        status.Text = "Velocidad: " .. speedModes[speedIndex].name
+    end)
 
     local function doReroll()
         if not rrRemote then
@@ -10575,7 +10594,7 @@ local okRR, errRR = pcall(function()
             task.spawn(function()
                 while rrOn and page.Parent do
                     doReroll()
-                    task.wait(1.5)
+                    task.wait(speedModes[speedIndex].delay)
                 end
             end)
         else
