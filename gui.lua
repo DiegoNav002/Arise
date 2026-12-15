@@ -10009,14 +10009,20 @@ local okHalo, errHalo = pcall(function()
     local autoChestOn = false
 
     local function chestPayloads(ht, n)
+        local key = chestCosts[ht]
         return {
             { haloType = ht },
             { haloType = ht, count = n },
             { haloType = ht, num = n },
             { haloType = ht, amount = n },
             { haloType = ht, Count = n },
-            { haloType = ht, count = n, itemId = chestCosts[ht] },
-            { haloType = ht, itemId = chestCosts[ht] },
+            { haloType = ht, count = n, itemId = key },
+            { haloType = ht, count = n, keyId = key },
+            { haloType = ht, count = n, costId = key },
+            { haloType = ht, count = n, item = key },
+            { haloType = ht, count = n, cost = { id = key, count = n } },
+            { haloType = ht, count = n, keys = { [key] = n } },
+            { haloType = ht, num = n, itemId = key },
         }
     end
     local function doExchange()
@@ -10044,14 +10050,15 @@ local okHalo, errHalo = pcall(function()
             local ok, res = pcall(function() return exchangeRemote:InvokeServer(p) end)
             local parts = {}
             for k, v in pairs(p) do parts[#parts + 1] = k .. "=" .. tostring(v) end
-            lines[#lines + 1] = i .. ") {" .. table.concat(parts, ", ") .. "} -> " .. (ok and tostring(res) or "ERR " .. tostring(res))
-            if ok then chestPayloadIdx = i break end
+            local txt = ok and tostring(res) or ("ERR " .. tostring(res))
+            lines[#lines + 1] = i .. ") {" .. table.concat(parts, ", ") .. "} -> " .. txt
+            if ok and res ~= nil then chestPayloadIdx = i end
         end
         out.Text = table.concat(lines, "\n")
         if chestPayloadIdx then
-            status.Text = "Payload " .. chestPayloadIdx .. " funcionó. Ya podés usar AUTO KEY→HALO."
+            status.Text = "Payload " .. chestPayloadIdx .. " dio respuesta. Revisá el cuadro."
         else
-            status.Text = "Ningún payload funcionó. Probá con otra chest."
+            status.Text = "Ninguno dio respuesta. Copiá el cuadro."
         end
     end)
 
