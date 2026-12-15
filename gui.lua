@@ -10742,10 +10742,22 @@ local okOrn, errOrn = pcall(function()
     mk(status, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
     local machines = {
-        { id = 400001, name = "Cabeza" },
-        { id = 400003, name = "Oro+" },
+        { id = 400001, name = "Headdress" },
+        { id = 400002, name = "Ornament machine" },
+        { id = 400003, name = "Wealth Blessing" },
+        { id = 400004, name = "Shadowhunter blessing" },
+        { id = 400005, name = "Primordial Blessing" },
+        { id = 400006, name = "Monarch Power" },
+        { id = 400007, name = "Saiyan Blessings" },
     }
     local mIndex = 1
+    local runAll = false
+    local allBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 222),
+        BackgroundColor3 = Color3.fromRGB(70, 60, 40), Text = "[7] TODAS LAS MAQUINAS: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(allBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
     local machineBtn = mk(page, "TextButton", {
         Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 86),
         BackgroundColor3 = Color3.fromRGB(70, 50, 90), Text = "[M] " .. machines[1].name .. " ▾",
@@ -10813,23 +10825,46 @@ local okOrn, errOrn = pcall(function()
         status.Text = "Máquina: " .. machines[mIndex].name
     end)
 
-    local function doOrn()
-        if not ornRemote then status.Text = "RerollOrnament no existe." return false end
-        local id = tonumber(idBox.Text) or machines[mIndex].id
-        ornCount = ornCount + 1
-        local n = ornCount
-        status.Text = "Rerollando #" .. n .. " (máquina " .. id .. ")..."
-        -- No bloquear el bucle esperando la respuesta del servidor
+    allBtn.MouseButton1Click:Connect(function()
+        runAll = not runAll
+        if runAll then
+            allBtn.BackgroundColor3 = Color3.fromRGB(150, 120, 40)
+            allBtn.Text = "[7] TODAS LAS MAQUINAS: ON"
+            status.Text = "Se usarán las 7 máquinas."
+        else
+            allBtn.BackgroundColor3 = Color3.fromRGB(70, 60, 40)
+            allBtn.Text = "[7] TODAS LAS MAQUINAS: OFF"
+            status.Text = "Solo la máquina seleccionada."
+        end
+    end)
+
+    local function doOrnOne(id, label)
         task.spawn(function()
             local ok, res = pcall(function()
                 return ornRemote:InvokeServer({ machineId = id, isAuto = ornIsAuto })
             end)
             if ok then
-                status.Text = "Ornamento #" .. n .. " (máquina " .. id .. "): " .. tostring(res)
+                status.Text = label .. " (" .. id .. "): " .. tostring(res)
             else
-                status.Text = "ERR: " .. tostring(res)
+                status.Text = label .. " ERR: " .. tostring(res)
             end
         end)
+    end
+
+    local function doOrn()
+        if not ornRemote then status.Text = "RerollOrnament no existe." return false end
+        ornCount = ornCount + 1
+        local n = ornCount
+        status.Text = "Rerollando #" .. n .. "..."
+        if runAll then
+            -- Dispara las 7 máquinas a la vez
+            for _, m in ipairs(machines) do
+                doOrnOne(m.id, m.name)
+            end
+        else
+            local id = tonumber(idBox.Text) or machines[mIndex].id
+            doOrnOne(id, machines[mIndex].name)
+        end
         return true
     end
 
@@ -10842,7 +10877,9 @@ local okOrn, errOrn = pcall(function()
             task.spawn(function()
                 while ornOn and page.Parent do
                     local mode = ornSpeeds[ornSpeedIndex]
-                    for _ = 1, mode.burst do
+                    -- Con las 7 máquinas ya va en paralelo: no multiplicar el burst
+                    local burst = runAll and 1 or mode.burst
+                    for _ = 1, burst do
                         task.spawn(function() doOrn() end)
                     end
                     task.wait(mode.delay)
@@ -10901,3 +10938,106 @@ if not okOrn then
         lb.ZIndex = 20
     end)
 end
+
+
+-- ============================================================
+-- ENKY · TP BYPASS (Incursión)
+-- Capturado del juego:
+--   LocalPlayerTeleport:FireServer({mapId=ID})
+--   StartLocalPlayerTeleport:FireServer({mapId=ID})
+--   LocalPlayerTeleportSuccess:InvokeServer({slotIndex=ID, mapId=ID, teleportId=N})
+-- ============================================================
+pcall(function()
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+
+    local box = Instance.new("TextBox", PageRaid)
+    box.Name = "ENKY_TpMapBox"
+    box.Size = UDim2.new(0.48, -6, 0, 24)
+    box.Position = UDim2.new(0, 0, 0, 212)
+    box.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+    box.Text = "50303"
+    box.PlaceholderText = "Map ID"
+    box.TextColor3 = white
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 9
+    box.TextXAlignment = Enum.TextXAlignment.Center
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 5)
+
+    local goBtn = Instance.new("TextButton", PageRaid)
+    goBtn.Name = "ENKY_TpGoBtn"
+    goBtn.Size = UDim2.new(0.48, -6, 0, 24)
+    goBtn.Position = UDim2.new(0.5, 0, 0, 212)
+    goBtn.BackgroundColor3 = Color3.fromRGB(20, 50, 100)
+    goBtn.Text = "[TP] Ir ahora"
+    goBtn.TextColor3 = white
+    goBtn.Font = Enum.Font.GothamBold
+    goBtn.TextSize = 9
+    Instance.new("UICorner", goBtn).CornerRadius = UDim.new(0, 5)
+
+    local byBtn = Instance.new("TextButton", PageRaid)
+    byBtn.Name = "ENKY_TpBypassBtn"
+    byBtn.Size = UDim2.new(1, 0, 0, 24)
+    byBtn.Position = UDim2.new(0, 0, 0, 240)
+    byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+    byBtn.Text = "[B] TP BYPASS: OFF"
+    byBtn.TextColor3 = white
+    byBtn.Font = Enum.Font.GothamBold
+    byBtn.TextSize = 9
+    Instance.new("UICorner", byBtn).CornerRadius = UDim.new(0, 5)
+
+    local st = Instance.new("TextLabel", PageRaid)
+    st.Name = "ENKY_TpStatus"
+    st.Size = UDim2.new(1, 0, 0, 20)
+    st.Position = UDim2.new(0, 0, 0, 266)
+    st.BackgroundTransparency = 1
+    st.Text = "TP: listo"
+    st.TextColor3 = cyan
+    st.Font = Enum.Font.Gotham
+    st.TextSize = 8
+    st.TextXAlignment = Enum.TextXAlignment.Left
+    st.TextWrapped = true
+
+    local rsT = game:GetService("ReplicatedStorage")
+    local remT = rsT:FindFirstChild("Remotes")
+    local tpEv    = remT and remT:FindFirstChild("LocalPlayerTeleport")
+    local startEv = remT and remT:FindFirstChild("StartLocalPlayerTeleport")
+    local succFn  = remT and remT:FindFirstChild("LocalPlayerTeleportSuccess")
+
+    local bypass = false
+    local tpId = 100
+
+    local function doTP()
+        local id = tonumber(box.Text) or 50303
+        st.Text = "Enviando TP a " .. id .. "..."
+        if startEv then pcall(function() startEv:FireServer({ mapId = id }) end) end
+        if tpEv then pcall(function() tpEv:FireServer({ mapId = id }) end) end
+
+        if bypass and succFn then
+            tpId = tpId + 1
+            local myId = tpId
+            task.spawn(function()
+                task.wait(0.4)
+                local ok, res = pcall(function()
+                    return succFn:InvokeServer({ slotIndex = id, mapId = id, teleportId = myId })
+                end)
+                st.Text = "Bypass TP#" .. myId .. ": " .. (ok and tostring(res) or ("ERR " .. tostring(res)))
+            end)
+        end
+    end
+
+    goBtn.MouseButton1Click:Connect(doTP)
+
+    byBtn.MouseButton1Click:Connect(function()
+        bypass = not bypass
+        if bypass then
+            byBtn.BackgroundColor3 = Color3.fromRGB(120, 80, 160)
+            byBtn.Text = "[B] TP BYPASS: ON"
+            st.Text = "Bypass activado (usa teleportId propio)."
+        else
+            byBtn.BackgroundColor3 = Color3.fromRGB(60, 45, 90)
+            byBtn.Text = "[B] TP BYPASS: OFF"
+            st.Text = "Bypass desactivado."
+        end
+    end)
+end)
