@@ -10404,3 +10404,216 @@ if not okHalo then
         lb.ZIndex = 20
     end)
 end
+
+
+-- ============================================================
+-- ENKY · sección independiente: REROLL DE HALOS (consume keys)
+-- ============================================================
+local okRR, errRR = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    -- Sacar los botones viejos de key que estaban en Halos
+    local oldHalo = MainFrame:FindFirstChild("ENKY_HaloPage")
+    if oldHalo then
+        for _, o in ipairs(oldHalo:GetChildren()) do
+            if o:IsA("TextButton") then
+                local tx = o.Text:lower()
+                if tx:find("key:") or tx:find("probar key") or tx:find("auto key") then
+                    o:Destroy()
+                end
+            end
+        end
+    end
+
+    -- Reacomodar los 9 botones del menú (espacio 32)
+    local spacing = 32
+    local navList = {
+        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
+        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
+        TabBar:FindFirstChild("ENKY_DetectorNav"),
+        TabBar:FindFirstChild("ENKY_HaloNav"),
+    }
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_RerollNav", Size = UDim2.new(1, -12, 0, 28),
+        Position = UDim2.new(0, 6, 0, 8 + #navList * spacing),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[K] Reroll",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color3 = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    for i, b in ipairs(navList) do
+        if b then
+            b.Size = UDim2.new(1, -12, 0, 28)
+            b.Position = UDim2.new(0, 6, 0, 8 + (i - 1) * spacing)
+        end
+    end
+    navList[#navList + 1] = nav
+
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    if bar then
+        for i, b in ipairs(navList) do
+            if b then
+                b.MouseButton1Click:Connect(function()
+                    bar.Position = UDim2.new(0, 6, 0, 15 + (i - 1) * spacing)
+                end)
+            end
+        end
+    end
+
+    local page = mk(MainFrame, "ScrollingFrame", {
+        Name = "ENKY_RerollPage", Size = UDim2.new(1, -156, 1, -40),
+        Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+        BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(0, 0, 0, 260)
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color3 = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[K] REROLL DE HALOS", TextColor3 = cyan,
+        Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
+        BackgroundTransparency = 1, Text = "RerollHalo(1..4): 1 Bronze · 2 Gold · 3 Diamond · 4 Secret",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local status = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 48),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "Listo.",
+        TextColor3 = cyan, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, ZIndex = 6
+    })
+    mk(status, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local keyNames = { "Bronze", "Gold", "Diamond", "Secret" }
+    local keyType = 1
+    local keyBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[K] Key: 1 " .. keyNames[1] .. " ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(keyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local onceBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(60, 40, 90), Text = "[!] Probar 1 vez",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(onceBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local toggleBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 122),
+        BackgroundColor3 = Color3.fromRGB(30, 80, 100), Text = "[A] AUTO REROLL: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
+    })
+    mk(toggleBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local rs2 = game:GetService("ReplicatedStorage")
+    local remotes2 = rs2:FindFirstChild("Remotes")
+    local rrRemote = remotes2 and remotes2:FindFirstChild("RerollHalo")
+    local rrOn = false
+    local rrCount = 0
+
+    local function doReroll()
+        if not rrRemote then
+            status.Text = "RerollHalo no existe."
+            return false
+        end
+        local ok, res = pcall(function() return rrRemote:InvokeServer(keyType) end)
+        if ok then
+            rrCount = rrCount + 1
+            status.Text = "Reroll #" .. rrCount .. " (" .. keyNames[keyType] .. "): " .. tostring(res)
+        else
+            status.Text = "ERR: " .. tostring(res)
+        end
+        return ok
+    end
+
+    keyBtn.MouseButton1Click:Connect(function()
+        keyType = (keyType % 4) + 1
+        keyBtn.Text = "[K] Key: " .. keyType .. " " .. keyNames[keyType] .. " ▾"
+        status.Text = "Key: " .. keyNames[keyType]
+    end)
+    onceBtn.MouseButton1Click:Connect(function() doReroll() end)
+
+    toggleBtn.MouseButton1Click:Connect(function()
+        rrOn = not rrOn
+        if rrOn then
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
+            toggleBtn.Text = "[A] AUTO REROLL: ON"
+            status.Text = "Auto reroll iniciado."
+            task.spawn(function()
+                while rrOn and page.Parent do
+                    doReroll()
+                    task.wait(1.5)
+                end
+            end)
+        else
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 80, 100)
+            toggleBtn.Text = "[A] AUTO REROLL: OFF"
+            status.Text = "Auto reroll detenido. Total: " .. rrCount
+        end
+    end)
+
+    local function showThis()
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
+        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_DetectorPage", "ENKY_HaloPage" }) do
+            local p = MainFrame:FindFirstChild(nm)
+            if p then p.Visible = false end
+        end
+        page.Visible = true
+        OPT.currentTab = 9
+        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + 8 * spacing) end
+    end
+    nav.MouseButton1Click:Connect(showThis)
+
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav", "ENKY_HaloNav" }) do
+        local b = TabBar:FindFirstChild(nm)
+        if b then b.MouseButton1Click:Connect(function() page.Visible = false end) end
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 9 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okRR then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Size = UDim2.new(1, -12, 0, 40)
+        lb.Position = UDim2.new(0, 6, 1, -44)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "REROLL ERROR: " .. tostring(errRR)
+        lb.ZIndex = 20
+    end)
+end
