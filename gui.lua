@@ -10655,3 +10655,230 @@ if not okRR then
         lb.ZIndex = 20
     end)
 end
+
+
+-- ============================================================
+-- ENKY · sección: ORNAMENTOS / HEADGEAR (RerollOrnament)
+-- ============================================================
+local okOrn, errOrn = pcall(function()
+    local function mk(parent, class, props)
+        local o = Instance.new(class, parent)
+        for k, v in pairs(props) do o[k] = v end
+        return o
+    end
+    local cyan  = Color3.fromRGB(0, 229, 255)
+    local white = Color3.new(1, 1, 1)
+    local muted = Color3.fromRGB(150, 170, 195)
+
+    -- 10 botones del menú, espaciado 28
+    local spacing = 28
+    local navs = {
+        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
+        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
+        TabBar:FindFirstChild("ENKY_DetectorNav"),
+        TabBar:FindFirstChild("ENKY_HaloNav"),
+        TabBar:FindFirstChild("ENKY_RerollNav"),
+    }
+    local nav = mk(TabBar, "TextButton", {
+        Name = "ENKY_OrnNav", Size = UDim2.new(1, -12, 0, 26),
+        Position = UDim2.new(0, 6, 0, 8 + #navs * spacing),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[O] Ornamentos",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ns = mk(nav, "UIStroke", { Color = Color3.fromRGB(40, 90, 140) })
+    ns.Thickness = 1
+    ns.Transparency = 0.7
+
+    for i, b in ipairs(navs) do
+        if b then
+            b.Size = UDim2.new(1, -12, 0, 26)
+            b.Position = UDim2.new(0, 6, 0, 8 + (i - 1) * spacing)
+        end
+    end
+    navs[#navs + 1] = nav
+
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    if bar then
+        for i, b in ipairs(navs) do
+            if b then
+                b.MouseButton1Click:Connect(function()
+                    bar.Position = UDim2.new(0, 6, 0, 13 + (i - 1) * spacing)
+                end)
+            end
+        end
+    end
+
+    local page = mk(MainFrame, "ScrollingFrame", {
+        Name = "ENKY_OrnPage", Size = UDim2.new(1, -156, 1, -40),
+        Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
+        BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(0, 0, 0, 260)
+    })
+    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
+    local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
+    ps.Thickness = 1
+    ps.Transparency = 0.65
+
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+        BackgroundTransparency = 1, Text = "[O] ORNAMENTOS / HEADGEAR", TextColor3 = cyan,
+        Font = Enum.Font.GothamBold, TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
+        BackgroundTransparency = 1, Text = "RerollOrnament({machineId=ID, isAuto=false})",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+
+    local status = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 48),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "Listo.",
+        TextColor3 = cyan, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, ZIndex = 6
+    })
+    mk(status, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local machines = {
+        { id = 400001, name = "Cabeza" },
+        { id = 400003, name = "Oro+" },
+    }
+    local mIndex = 1
+    local machineBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(70, 50, 90), Text = "[M] " .. machines[1].name .. " ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(machineBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local idBox = mk(page, "TextBox", {
+        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = tostring(machines[1].id),
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6
+    })
+    mk(idBox, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local toggleBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 122),
+        BackgroundColor3 = Color3.fromRGB(30, 80, 100), Text = "[A] AUTO ORNAMENTO: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
+    })
+    mk(toggleBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local ornSpeedBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 158),
+        BackgroundColor3 = Color3.fromRGB(60, 50, 90), Text = "[=] Velocidad: Normal ▾",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(ornSpeedBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local rs3 = game:GetService("ReplicatedStorage")
+    local remotes3 = rs3:FindFirstChild("Remotes")
+    local ornRemote = remotes3 and remotes3:FindFirstChild("RerollOrnament")
+    local ornOn = false
+    local ornCount = 0
+    local ornSpeeds = {
+        { name = "Normal", delay = 1.0, burst = 1 },
+        { name = "Rápida", delay = 0.4, burst = 2 },
+        { name = "TURBO",  delay = 0.12, burst = 4 },
+    }
+    local ornSpeedIndex = 1
+
+    ornSpeedBtn.MouseButton1Click:Connect(function()
+        ornSpeedIndex = (ornSpeedIndex % #ornSpeeds) + 1
+        ornSpeedBtn.Text = "[=] Velocidad: " .. ornSpeeds[ornSpeedIndex].name .. " ▾"
+        status.Text = "Velocidad: " .. ornSpeeds[ornSpeedIndex].name
+    end)
+
+    machineBtn.MouseButton1Click:Connect(function()
+        mIndex = (mIndex % #machines) + 1
+        machineBtn.Text = "[M] " .. machines[mIndex].name .. " ▾"
+        idBox.Text = tostring(machines[mIndex].id)
+        status.Text = "Máquina: " .. machines[mIndex].name
+    end)
+
+    local function doOrn()
+        if not ornRemote then status.Text = "RerollOrnament no existe." return false end
+        local id = tonumber(idBox.Text) or machines[mIndex].id
+        local ok, res = pcall(function()
+            return ornRemote:InvokeServer({ machineId = id, isAuto = false })
+        end)
+        if ok then
+            ornCount = ornCount + 1
+            status.Text = "Ornamento #" .. ornCount .. " (máquina " .. id .. "): " .. tostring(res)
+        else
+            status.Text = "ERR: " .. tostring(res)
+        end
+        return ok
+    end
+
+    toggleBtn.MouseButton1Click:Connect(function()
+        ornOn = not ornOn
+        if ornOn then
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
+            toggleBtn.Text = "[A] AUTO ORNAMENTO: ON"
+            status.Text = "Auto ornamento iniciado."
+            task.spawn(function()
+                while ornOn and page.Parent do
+                    local mode = ornSpeeds[ornSpeedIndex]
+                    for _ = 1, mode.burst do
+                        task.spawn(function() doOrn() end)
+                    end
+                    task.wait(mode.delay)
+                end
+            end)
+        else
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 80, 100)
+            toggleBtn.Text = "[A] AUTO ORNAMENTO: OFF"
+            status.Text = "Auto ornamento detenido. Total: " .. ornCount
+        end
+    end)
+
+    local function showThis()
+        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
+        for _, nm in ipairs({ "ENKY_PotionsPageFinal", "ENKY_DetectorPage", "ENKY_HaloPage", "ENKY_RerollPage" }) do
+            local p = MainFrame:FindFirstChild(nm)
+            if p then p.Visible = false end
+        end
+        page.Visible = true
+        OPT.currentTab = 10
+        if bar then bar.Position = UDim2.new(0, 6, 0, 13 + 9 * spacing) end
+    end
+    nav.MouseButton1Click:Connect(showThis)
+
+    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
+        b.MouseButton1Click:Connect(function() page.Visible = false end)
+    end
+    for _, nm in ipairs({ "ENKY_PotionsNavFinal", "ENKY_DetectorNav", "ENKY_HaloNav", "ENKY_RerollNav" }) do
+        local b = TabBar:FindFirstChild(nm)
+        if b then b.MouseButton1Click:Connect(function() page.Visible = false end) end
+    end
+
+    if OPT.MinimizeBtn then
+        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+            task.defer(function()
+                if MainFrame.Size.Y.Offset <= 30 then
+                    page.Visible = false
+                elseif OPT.currentTab == 10 then
+                    page.Visible = true
+                end
+            end)
+        end)
+    end
+end)
+if not okOrn then
+    pcall(function()
+        local lb = Instance.new("TextLabel", TabBar)
+        lb.Size = UDim2.new(1, -12, 0, 40)
+        lb.Position = UDim2.new(0, 6, 1, -44)
+        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
+        lb.TextColor3 = Color3.new(1, 1, 1)
+        lb.Font = Enum.Font.Gotham
+        lb.TextSize = 8
+        lb.TextWrapped = true
+        lb.Text = "ORN ERROR: " .. tostring(errOrn)
+        lb.ZIndex = 20
+    end)
+end
