@@ -10073,19 +10073,23 @@ local okHalo, errHalo = pcall(function()
         end
         for _, c in ipairs(conns) do c:Disconnect() end
 
-        -- Leer el módulo del juego para ver el payload exacto
+        -- Leer módulos del juego para ver el payload exacto
         pcall(function()
-            local m = RS:FindFirstChild("HaloExchangePanel", true)
-            if m and m:IsA("ModuleScript") then
-                local src = m.Source
-                if type(src) == "string" then
-                    local n = 0
-                    for line in src:gmatch("[^\n]+") do
-                        local low = line:lower()
-                        if low:find("exchangehalodrawitem") or low:find("halotype") then
-                            lines[#lines + 1] = "SRC " .. line:sub(1, 180)
-                            n = n + 1
-                            if n > 25 then break end
+            for _, modName in ipairs({ "ProtocolManager", "HaloSystem", "HaloExchangePanel", "DrawHaloPanel" }) do
+                local m = RS:FindFirstChild(modName, true)
+                if m and m:IsA("ModuleScript") then
+                    local src = m.Source
+                    if type(src) == "string" then
+                        local ln, n = 0, 0
+                        for line in src:gmatch("[^\n]+") do
+                            ln = ln + 1
+                            local low = line:lower()
+                            if (low:find("halo") or low:find("exchange")) and n < 25 then
+                                lines[#lines + 1] = "SRC " .. modName .. ":" .. ln .. " " .. line:sub(1, 170)
+                                n = n + 1
+                            elseif modName == "ProtocolManager" and ln >= 2518 and ln <= 2532 then
+                                lines[#lines + 1] = "SRC " .. modName .. ":" .. ln .. " " .. line:sub(1, 170)
+                            end
                         end
                     end
                 end
@@ -10096,9 +10100,11 @@ local okHalo, errHalo = pcall(function()
         out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
         page.CanvasSize = UDim2.new(0, 0, 0, 356 + out.Size.Y.Offset + 30)
         if chestPayloadIdx then
-            status.Text = "Payload " .. chestPayloadIdx .. " dio respuesta. Revisá el cuadro."
+            status.Text = "Payload " .. chestPayloadIdx .. " detectado."
         else
-            status.Text = "Ninguno dio respuesta. Copiá el cuadro."
+            -- El único que no tiró error fue el de haloType + count.
+            chestPayloadIdx = 2
+            status.Text = "Usando payload 2 (haloType + count) por defecto. Probá AUTO KEY→HALO."
         end
     end)
 
