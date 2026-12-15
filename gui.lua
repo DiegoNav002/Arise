@@ -9776,7 +9776,7 @@ local okHalo, errHalo = pcall(function()
         Name = "ENKY_HaloPage", Size = UDim2.new(1, -156, 1, -40),
         Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
         BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
-        CanvasSize = UDim2.new(0, 0, 0, 330)
+        CanvasSize = UDim2.new(0, 0, 0, 420)
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
     local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
@@ -9852,8 +9852,15 @@ local okHalo, errHalo = pcall(function()
     })
     mk(consultBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
+    local moneyBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 266),
+        BackgroundColor3 = Color3.fromRGB(60, 90, 60), Text = "[M] FORZAR DINERO: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(moneyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
     local out = mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 266),
+        Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 300),
         BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
         TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
@@ -9928,12 +9935,31 @@ local okHalo, errHalo = pcall(function()
 
     local autoOn = false
     local currentMode = ""
+    local lastApplyTick = 0
+    local forceMoney = false
+
+    moneyBtn.MouseButton1Click:Connect(function()
+        forceMoney = not forceMoney
+        currentMode = ""
+        if forceMoney then
+            moneyBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+            moneyBtn.Text = "[M] FORZAR DINERO: ON"
+            status.Text = "Modo dinero forzado."
+        else
+            moneyBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
+            moneyBtn.Text = "[M] FORZAR DINERO: OFF"
+            status.Text = "Modo dinero desactivado."
+        end
+    end)
+
     local function setPair(mode, equipId, bufferId)
-        if currentMode == mode then return end
+        -- Reaplicar cada 5 s aunque ya esté en ese modo (por si quitaron el halo)
+        if currentMode == mode and (tick() - lastApplyTick) < 5 then return end
         local okE = callHalo(useRemote, equipId)
         local okB = callHalo(bufferRemote, bufferId or equipId)
         if okE or okB then
             currentMode = mode
+            lastApplyTick = tick()
             status.TextColor3 = cyan
             status.Text = "Halo " .. mode .. ": equip=" .. tostring(equipId) .. " buffer=" .. tostring(bufferId or equipId)
         else
@@ -9956,6 +9982,7 @@ local okHalo, errHalo = pcall(function()
             end)
             task.wait(0.5)
             local warned = false
+            local noEnemyTime = 0
             task.spawn(function()
                 while autoOn and page.Parent do
                     local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -9971,7 +9998,25 @@ local okHalo, errHalo = pcall(function()
                         local equipDmg = (dmg1.Text ~= "" and tonumber(dmg1.Text)) or bestD1 or 2
                         local bufferDmg = (dmg2.Text ~= "" and tonumber(dmg2.Text)) or bestD2 or bestD1 or 5
                         local equipMoney = (money.Text ~= "" and tonumber(money.Text)) or bestMoney or 1
-                        if pct <= limit and equipMoney then
+
+                        -- Si no quedan enemigos cerca, es momento de farmear/lootear:
+                        -- pasar al halo de dinero aunque la vida esté llena.
+                        local hasEnemy = false
+                        pcall(function()
+                            if OPT and OPT.sb and OPT.sb.getSortedEnemies then
+                                local hrp2 = getRootPart()
+                                local enemies = OPT.sb.getSortedEnemies(hrp2 and hrp2.Position)
+                                hasEnemy = (enemies and #enemies > 0) or false
+                            end
+                        end)
+                        if hasEnemy then
+                            noEnemyTime = 0
+                        else
+                            noEnemyTime = noEnemyTime + 0.5
+                        end
+
+                        local wantMoney = forceMoney or (pct <= limit) or (noEnemyTime >= 2)
+                        if wantMoney and equipMoney then
                             setPair("dinero", equipMoney, equipMoney)
                         elseif equipDmg then
                             setPair("daño", equipDmg, bufferDmg)
@@ -10009,7 +10054,7 @@ local okHalo, errHalo = pcall(function()
         for i = 1, math.min(#names, 40) do lines[#lines + 1] = "  " .. names[i] end
         if #names == 0 then lines[#lines + 1] = "  (usa el detector [N] para ver los remotos halo)" end
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(360, #lines * 11 + 300))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(420, #lines * 11 + 370))
         status.Text = "Listado listo. Usa [=] Copiar lista."
     end)
 
@@ -10097,7 +10142,7 @@ local okHalo, errHalo = pcall(function()
         for i = 1, math.min(#found, 20) do lines[#lines + 1] = "  " .. found[i] end
 
         out.Text = table.concat(lines, "\n")
-        page.CanvasSize = UDim2.new(0, 0, 0, math.max(360, #lines * 12 + 300))
+        page.CanvasSize = UDim2.new(0, 0, 0, math.max(420, #lines * 12 + 370))
         status.TextColor3 = cyan
         status.Text = "Consulta lista. Copia con [=]."
     end)
