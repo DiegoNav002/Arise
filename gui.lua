@@ -11270,6 +11270,8 @@ local okOrn, errOrn = pcall(function()
             if showStatus then
                 if failed then
                     status.Text = label .. " FALLO: " .. tostring(res):sub(1, 70)
+                elseif res == nil then
+                    status.Text = label .. " enviado OK (sin respuesta = normal, ya consumió)"
                 else
                     status.Text = label .. " (" .. id .. "): " .. tostring(res)
                 end
