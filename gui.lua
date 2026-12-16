@@ -10157,6 +10157,35 @@ local okHalo, errHalo = pcall(function()
     })
     mk(moneyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
 
+    local moneyIdleOn = false
+    local reapplyNow
+
+    local idleBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 470),
+        BackgroundColor3 = Color3.fromRGB(50, 60, 90), Text = "[D] Dinero sin enemigos: OFF",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(idleBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    idleBtn.MouseButton1Click:Connect(function()
+        moneyIdleOn = not moneyIdleOn
+        idleBtn.Text = "[D] Dinero sin enemigos: " .. (moneyIdleOn and "ON" or "OFF")
+        idleBtn.BackgroundColor3 = moneyIdleOn and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(50, 60, 90)
+    end)
+
+    local reapBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 500),
+        BackgroundColor3 = Color3.fromRGB(60, 50, 90), Text = "[R] Reaplicar halos ahora",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(reapBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    reapBtn.MouseButton1Click:Connect(function()
+        if reapplyNow then
+            reapplyNow()
+        else
+            status.Text = "Primero activá el auto halo."
+        end
+    end)
+
     local chestBtn = mk(page, "TextButton", {
         Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 296),
         BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[K] Key: 1 Bronze ▾",
@@ -10289,19 +10318,29 @@ local okHalo, errHalo = pcall(function()
         -- Solo saltear si es exactamente el mismo par y hace poco que lo puse.
         -- Si cambió el ID o quitaron un halo, se reaplica enseguida.
         if currentMode == mode and lastEquipId == equipId and lastBufferId == bId
-            and (tick() - lastApplyTick) < 2 then return end
+            and (tick() - lastApplyTick) < 8 then return end
         local okE = callHalo(useRemote, equipId)
-        local okB = callHalo(bufferRemote, bId)
+        -- Sin segundo ID no se toca el buffer (evita poner el mismo halo dos veces)
+        local okB = false
+        if bufferId ~= nil then okB = callHalo(bufferRemote, bufferId) end
         if okE or okB then
             currentMode = mode
-            lastEquipId, lastBufferId = equipId, bId
+            lastEquipId, lastBufferId = equipId, bufferId
             lastApplyTick = tick()
             status.TextColor3 = cyan
-            status.Text = "Halo " .. mode .. ": equip=" .. tostring(equipId) .. " buffer=" .. tostring(bufferId or equipId)
+            status.Text = "Halo " .. mode .. ": equip=" .. tostring(equipId)
+                .. " buffer=" .. tostring(bufferId or "-")
         else
             status.TextColor3 = Color3.fromRGB(255, 120, 120)
             status.Text = "No se pudo activar el halo " .. mode
         end
+    end
+
+    -- El botón [R] Reaplicar fuerza que el bucle vuelva a poner los halos
+    reapplyNow = function()
+        lastApplyTick = 0
+        currentMode = ""
+        status.Text = "Reaplicando halos en el próximo ciclo..."
     end
 
     local function parseIds(str)
@@ -10504,7 +10543,7 @@ local okHalo, errHalo = pcall(function()
                         end
 
                         local aboutToKill = (ttl <= 1.2)
-                        local wantMoney = forceMoney or (pct <= limit) or (noEnemyTime >= 1.5) or aboutToKill
+                        local wantMoney = forceMoney or (pct <= limit) or (moneyIdleOn and noEnemyTime >= 1.5) or aboutToKill
                         if wantMoney and equipMoney then
                             setPair("dinero", equipMoney, bufferMoney)
                         elseif equipDmg then
@@ -10581,6 +10620,79 @@ local okHalo, errHalo = pcall(function()
             status.Text = "setclipboard no disponible en este executor."
         end
     end)
+
+    -- Bypass experimental: intentar equipar/buffear un halo que quizás no tenés.
+    -- Se confirma escuchando UpdateHaloData (si el servidor lo aceptó, lo avisa).
+    local forceBox = mk(page, "TextBox", {
+        Size = UDim2.new(0.28, -6, 0, 24), Position = UDim2.new(0, 10, 0, 534),
+        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "61",
+        PlaceholderText = "ID", TextColor3 = white,
+        Font = Enum.Font.GothamBold, TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6
+    })
+    mk(forceBox, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local forceBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.35, -6, 0, 24), Position = UDim2.new(0.28, 0, 0, 534),
+        BackgroundColor3 = Color3.fromRGB(90, 50, 50), Text = "[!] Forzar halo",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(forceBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    local forceBufBtn = mk(page, "TextButton", {
+        Size = UDim2.new(0.35, -6, 0, 24), Position = UDim2.new(0.65, 0, 0, 534),
+        BackgroundColor3 = Color3.fromRGB(50, 60, 90), Text = "[!] Forzar buffer",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(forceBufBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local forceStatus = mk(page, "TextLabel", {
+        Size = UDim2.new(1, -20, 0, 30), Position = UDim2.new(0, 10, 0, 562),
+        BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "Bypass: esperando...",
+        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
+    })
+    mk(forceStatus, "UICorner", { CornerRadius = UDim.new(0, 5) })
+
+    local function tryForce(useBuffer)
+        local id = tonumber(forceBox.Text)
+        if not id then forceStatus.Text = "ID inválido." return end
+        local target = useBuffer and bufferRemote or useRemote
+        if not target then forceStatus.Text = "Remoto no disponible." return end
+
+        local ack = false
+        local updEv = remotes and remotes:FindFirstChild("UpdateHaloData")
+        local conn = updEv and updEv.OnClientEvent:Connect(function(payload)
+            pcall(function()
+                local group = payload[1] or payload
+                for k, v in pairs(group) do
+                    local hid = v.id or tonumber(tostring(k):match("%d+"))
+                    if hid == id and (v.isEquip or v.isBuffer or v.isExsit) then
+                        ack = true
+                    end
+                end
+            end)
+        end)
+
+        forceStatus.TextColor3 = muted
+        forceStatus.Text = (useBuffer and "BufferHalo" or "UseHalo") .. "(" .. id .. ") enviado..."
+        local ok, res = pcall(function() return target:InvokeServer(id) end)
+        task.delay(1.5, function()
+            if conn then conn:Disconnect() end
+            if ack then
+                forceStatus.TextColor3 = cyan
+                forceStatus.Text = "BYPASS OK: el servidor aceptó el halo " .. id
+                    .. " (" .. (useBuffer and "buffer" or "equip") .. ")"
+            elseif ok and res == true then
+                forceStatus.TextColor3 = cyan
+                forceStatus.Text = "Aceptado (true): halo " .. id
+            else
+                forceStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+                forceStatus.Text = "Rechazado: " .. tostring(res)
+                    .. " (no tenés ese halo o el server lo valida)"
+            end
+        end)
+    end
+    forceBtn.MouseButton1Click:Connect(function() tryForce(false) end)
+    forceBufBtn.MouseButton1Click:Connect(function() tryForce(true) end)
 
     consultBtn.MouseButton1Click:Connect(function()
         local lines = {}
