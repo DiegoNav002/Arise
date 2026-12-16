@@ -6793,7 +6793,25 @@ local function autoFarmMapLoop()
             serverConfirmedAlive[guid] = nil
         else
             local stallElapsed = tick() - (lockedFarmLastHpDropAt or 0)
+
+            -- HÍBRIDO: si el NPC no baja de vida, sumar el ataque del Skill Bug
+            -- (más rápido para tanques) sin detener el farmeo.
+            if OPT.hybridFarm and not (OPT.sb and OPT.sb.isRunning) and target and pos and stallElapsed >= 1.0 then
+                if tick() >= (OPT.hybridNextAt or 0) then
+                    OPT.hybridNextAt = tick() + 0.5
+                    pcall(function()
+                        OPT.sb.stepTarget(
+                            { guid = guid, pos = pos, name = target.name, hp = target.hp, level = target.level },
+                            true, guid, hrp, true
+                        )
+                    end)
+                    FarmStatusLabel.Text = "Híbrido: " .. tostring(target.name) .. " lento → Skill Bug"
+                end
+            end
+
             local stallLimit = (#stackedGuids > 0) and 1.5 or 2.5
+            -- Con híbrido, darle más tiempo al Skill Bug antes de cambiar de NPC
+            if OPT.hybridFarm then stallLimit = math.max(stallLimit, 5) end
             if stallElapsed >= stallLimit then
                 local fails = (farmStuckFailCount[guid] or 0) + 1
                 farmStuckFailCount[guid] = fails
@@ -11460,4 +11478,40 @@ if not okOrn then
         lb.ZIndex = 20
     end)
 end
+
+
+-- ============================================================
+-- ENKY · HÍBRIDO: farmeo + Skill Bug cuando el NPC es tanque
+-- (el botón vive en la página [F] Granja)
+-- ============================================================
+pcall(function()
+    OPT.hybridFarm = OPT.hybridFarm or false
+    local btn = Instance.new("TextButton", PageFarm)
+    btn.Name = "ENKY_HybridBtn"
+    btn.Size = UDim2.new(1, -6, 0, 26)
+    btn.Position = UDim2.new(0, 0, 0, 250)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    btn.Text = "[H] Híbrido con Skill Bug: NO"
+    btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+
+    local function paint()
+        if OPT.hybridFarm then
+            btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
+            btn.Text = "[H] Híbrido con Skill Bug: SÍ"
+            btn.TextColor3 = Color3.fromRGB(150, 255, 170)
+        else
+            btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+            btn.Text = "[H] Híbrido con Skill Bug: NO"
+            btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+        end
+    end
+    btn.MouseButton1Click:Connect(function()
+        OPT.hybridFarm = not OPT.hybridFarm
+        paint()
+    end)
+    paint()
+end)
 
