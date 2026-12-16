@@ -4835,6 +4835,9 @@ do
             -- Recordar qué estaba activo para reanudarlo al terminar
             local wasFarm = isFarmRunning
             local wasSB = (OPT and OPT.sb and OPT.sb.isRunning) or false
+            -- Guardar la posición exacta donde estaba el jugador
+            local startHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local startCFrame = startHrp and startHrp.CFrame or nil
 
             if isFarmRunning then
                 isFarmRunning = false
@@ -4973,6 +4976,24 @@ do
                 local tR = os.clock()
                 repeat task.wait(0.2) until getCurMapIdSafe() == startMapId or (os.clock() - tR) > 10
                 task.wait(0.8)
+            end
+
+            -- 1.5) Volver a la posición exacta donde estaba (no solo al mapa)
+            if startCFrame and (not startMapId or getCurMapIdSafe() == startMapId) then
+                local tPos = os.clock()
+                repeat task.wait(0.2)
+                until (MapManager and MapManager.IsLoadFinish) or (os.clock() - tPos) > 6
+                task.wait(0.3)
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    pcall(function()
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.AssemblyAngularVelocity = Vector3.zero
+                        hrp.CFrame = startCFrame
+                    end)
+                    DB.renderUI("📍 Volví a la posición anterior")
+                    task.wait(0.3)
+                end
             end
 
             -- 2) Reanudar lo que estaba activo (después del TP)
