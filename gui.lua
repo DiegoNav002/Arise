@@ -11480,7 +11480,7 @@ pcall(function()
     -- Tarjeta aparte, bien abajo y con su propio fondo
     local card = Instance.new("Frame", PageFarm)
     card.Name = "ENKY_HybridCard"
-    card.Size = UDim2.new(1, -6, 0, 148)
+    card.Size = UDim2.new(1, -6, 0, 176)
     card.Position = UDim2.new(0, 0, 0, 450)
     card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
     card.BorderSizePixel = 0
@@ -11579,6 +11579,32 @@ pcall(function()
     end)
     paintMulti()
 
+    OPT.hybridChase = OPT.hybridChase or false
+    local chaseBtn = Instance.new("TextButton", card)
+    chaseBtn.Name = "ENKY_HybridChaseBtn"
+    chaseBtn.Size = UDim2.new(1, -16, 0, 24)
+    chaseBtn.Position = UDim2.new(0, 8, 0, 144)
+    chaseBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+    chaseBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+    chaseBtn.Font = Enum.Font.GothamBold
+    chaseBtn.TextSize = 9
+    chaseBtn.ZIndex = 2
+    Instance.new("UICorner", chaseBtn).CornerRadius = UDim.new(0, 5)
+    local function paintChase()
+        if OPT.hybridChase then
+            chaseBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
+            chaseBtn.Text = "[T] Perseguir objetivo: SÍ"
+        else
+            chaseBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+            chaseBtn.Text = "[T] Perseguir objetivo: NO"
+        end
+    end
+    chaseBtn.MouseButton1Click:Connect(function()
+        OPT.hybridChase = not OPT.hybridChase
+        paintChase()
+    end)
+    paintChase()
+
     spd.MouseButton1Click:Connect(function()
         OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
         spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
@@ -11611,8 +11637,17 @@ pcall(function()
             local fallback = {}
             for _, e in ipairs(enemies) do
                 local hp = tonumber(e.hp)
+                -- Detectar muerte directo en el modelo aunque hp siga > 0
+                local dying = false
+                local m = e.model
+                if m then
+                    if m:GetAttribute("Died") == true then dying = true end
+                    local hum = m:FindFirstChildWhichIsA("Humanoid")
+                    if hum and hum.Health <= 0 then dying = true end
+                    if not dying and m:FindFirstChild("DeathM1", true) then dying = true end
+                end
                 -- Saltar los que ya murieron aunque el servidor no lo actualizó
-                if (not hp) or hp > 0 then
+                if not dying and ((not hp) or hp > 0) then
                     fallback[#fallback + 1] = e
                     local sk = hSkip[e.guid]
                     local skipped = sk and (tick() - sk) < 12
@@ -11637,6 +11672,21 @@ pcall(function()
             lastHybridGuid = guid
             pcall(function() OPT.sb.clearHeroFlags() end)
             pcall(function() OPT.sb._lastClickGuid = nil end)
+        end
+
+        -- Perseguir: acercarse al objetivo si está lejos (alcanza a los NPC de atrás)
+        if OPT.hybridChase and pos then
+            local dist = (hrp.Position - pos).Magnitude
+            if dist > 12 then
+                pcall(function()
+                    if target.model then
+                        positionAtTarget(target.model, hrp, true)
+                    else
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.CFrame = CFrame.lookAt(pos + Vector3.new(0, 3, 0), pos)
+                    end
+                end)
+            end
         end
 
         clickCount = clickCount + 1
