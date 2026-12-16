@@ -4832,6 +4832,10 @@ do
         DB.updateCollectBtnVisuals()
 
         local okRun, errRun = pcall(function()
+            -- Recordar qué estaba activo para reanudarlo al terminar
+            local wasFarm = isFarmRunning
+            local wasSB = (OPT and OPT.sb and OPT.sb.isRunning) or false
+
             if isFarmRunning then
                 isFarmRunning = false
                 if ToggleFarmBtn then
@@ -4961,10 +4965,27 @@ do
 
             local finishedClean = DB.collecting
 
-            if startMapId and startMapId >= 50001 and startMapId <= 50030 and getCurMapIdSafe() ~= startMapId then
+            -- 1) Volver al mapa/zona donde estaba antes
+            if startMapId and getCurMapIdSafe() ~= startMapId
+                and (wasSB or wasFarm or (startMapId >= 50001 and startMapId <= 50030)) then
                 DB.renderUI("🔙 Volviendo al mapa anterior...")
                 teleportToMap(startMapId)
+                local tR = os.clock()
+                repeat task.wait(0.2) until getCurMapIdSafe() == startMapId or (os.clock() - tR) > 10
                 task.wait(0.8)
+            end
+
+            -- 2) Reanudar lo que estaba activo (después del TP)
+            if wasSB and OPT and OPT.sb and OPT.sb.start then
+                OPT.sb.start("Skill Bug: reanudado (Dragon Ball)")
+            end
+            if wasFarm and not isFarmRunning then
+                isFarmRunning = true
+                if ToggleFarmBtn then
+                    ToggleFarmBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
+                    ToggleFarmBtn.Text = "DETENER FARMEO DE MAPAS"
+                end
+                task.spawn(autoFarmMapLoop)
             end
 
             if not finishedClean then
@@ -6867,6 +6888,17 @@ do
             SB.StatusLabel.Text = customStatus or "Skill Bug: Idle"
         end
         removeSafePlatform()
+    end
+
+    -- Inicia el Skill Bug normal (usado para reanudarlo tras Dragon Ball)
+    function SB.start(customStatus)
+        if SB.isRunning then return end
+        SB.isRunning = true
+        SB.updateVisuals()
+        if SB.StatusLabel then
+            SB.StatusLabel.Text = customStatus or "Skill Bug: activo"
+        end
+        task.spawn(SB.runLoop)
     end
 
     -- Inicia el Skill Bug sin apagar la incursión (ataque rápido a jefes)
