@@ -3174,7 +3174,7 @@ PageFarm.Position = UDim2.new(0, 8, 0, 66)
 PageFarm.BackgroundTransparency = 1
 PageFarm.BorderSizePixel = 0
 PageFarm.ScrollBarThickness = 3
-PageFarm.CanvasSize = UDim2.new(0, 0, 0, 448)
+PageFarm.CanvasSize = UDim2.new(0, 0, 0, 470)
 PageFarm.Visible = false
 PageFarm.Parent = MainFrame
 
@@ -11477,40 +11477,49 @@ pcall(function()
         { name = "TURBO",  delay = 0.08 },
     }
 
-    -- Separador + título para que no quede pegado al Skill Bug
-    local sep = Instance.new("Frame", PageFarm)
-    sep.Name = "ENKY_HybridSep"
-    sep.Size = UDim2.new(1, -6, 0, 1)
-    sep.Position = UDim2.new(0, 0, 0, 258)
-    sep.BackgroundColor3 = Color3.fromRGB(60, 100, 140)
-    sep.BorderSizePixel = 0
+    -- Tarjeta aparte, bien abajo y con su propio fondo
+    local card = Instance.new("Frame", PageFarm)
+    card.Name = "ENKY_HybridCard"
+    card.Size = UDim2.new(1, -6, 0, 112)
+    card.Position = UDim2.new(0, 0, 0, 340)
+    card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
+    card.BorderSizePixel = 0
+    card.ZIndex = 0
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
+    local cardStroke = Instance.new("UIStroke", card)
+    cardStroke.Color = Color3.fromRGB(30, 70, 110)
+    cardStroke.Thickness = 1
+    cardStroke.Transparency = 0.5
 
-    local hdr = Instance.new("TextLabel", PageFarm)
+    local hdr = Instance.new("TextLabel", card)
     hdr.Name = "ENKY_HybridHeader"
-    hdr.Size = UDim2.new(1, -6, 0, 16)
-    hdr.Position = UDim2.new(0, 0, 0, 264)
+    hdr.Size = UDim2.new(1, -16, 0, 16)
+    hdr.Position = UDim2.new(0, 8, 0, 6)
     hdr.BackgroundTransparency = 1
     hdr.Text = "[H] HÍBRIDO · farmeo + Skill Bug"
     hdr.TextColor3 = Color3.fromRGB(0, 229, 255)
     hdr.Font = Enum.Font.GothamBold
     hdr.TextSize = 10
     hdr.TextXAlignment = Enum.TextXAlignment.Left
+    hdr.ZIndex = 2
 
-    local btn = Instance.new("TextButton", PageFarm)
+    local btn = Instance.new("TextButton", card)
     btn.Name = "ENKY_HybridBtn"
-    btn.Size = UDim2.new(1, -6, 0, 26)
-    btn.Position = UDim2.new(0, 0, 0, 284)
+    btn.Size = UDim2.new(1, -16, 0, 26)
+    btn.Position = UDim2.new(0, 8, 0, 28)
     btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
     btn.Text = "[H] AUTO HÍBRIDO: OFF"
     btn.TextColor3 = Color3.fromRGB(180, 180, 180)
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 10
+    btn.ZIndex = 2
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
 
-    local spd = Instance.new("TextButton", PageFarm)
+    local spd = Instance.new("TextButton", card)
     spd.Name = "ENKY_HybridSpeedBtn"
-    spd.Size = UDim2.new(1, -6, 0, 24)
-    spd.Position = UDim2.new(0, 0, 0, 314)
+    spd.Size = UDim2.new(1, -16, 0, 24)
+    spd.Position = UDim2.new(0, 8, 0, 60)
+    spd.ZIndex = 2
     spd.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
     spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
     spd.TextColor3 = Color3.fromRGB(220, 225, 235)
