@@ -3174,7 +3174,7 @@ PageFarm.Position = UDim2.new(0, 8, 0, 66)
 PageFarm.BackgroundTransparency = 1
 PageFarm.BorderSizePixel = 0
 PageFarm.ScrollBarThickness = 3
-PageFarm.CanvasSize = UDim2.new(0, 0, 0, 580)
+PageFarm.CanvasSize = UDim2.new(0, 0, 0, 640)
 PageFarm.Visible = false
 PageFarm.Parent = MainFrame
 
@@ -11530,6 +11530,7 @@ pcall(function()
     local hybridOn = false
     local clickCount = 0
     local lastHybridGuid = nil
+    local hSkip = {} -- NPCs recién muertos: se evitan un rato para no quedarse en el mismo spawn
 
     OPT.hybridRange = OPT.hybridRange or 2000
     local hRanges = { 500, 1000, 2000, 4000 }
@@ -11595,14 +11596,34 @@ pcall(function()
             OPT.sb.range = OPT.hybridRange or savedRange
             local enemies = OPT.sb.getSortedEnemies(hrp.Position)
             OPT.sb.range = savedRange
+            enemies = enemies or {}
+
+            -- Si el objetivo anterior ya no está, murió: evitar su spawn un rato
+            if lastHybridGuid then
+                local stillThere = false
+                for _, e in ipairs(enemies) do
+                    if e.guid == lastHybridGuid then stillThere = true break end
+                end
+                if not stillThere then hSkip[lastHybridGuid] = tick() end
+            end
+
             local maxTargets = OPT.hybridMulti and 3 or 1
-            for _, e in ipairs(enemies or {}) do
+            local fallback = {}
+            for _, e in ipairs(enemies) do
                 local hp = tonumber(e.hp)
                 -- Saltar los que ya murieron aunque el servidor no lo actualizó
                 if (not hp) or hp > 0 then
-                    targets[#targets + 1] = e
-                    if #targets >= maxTargets then break end
+                    fallback[#fallback + 1] = e
+                    local sk = hSkip[e.guid]
+                    local skipped = sk and (tick() - sk) < 12
+                    if not skipped and #targets < maxTargets then
+                        targets[#targets + 1] = e
+                    end
                 end
+            end
+            -- Si todo está evitado, usar los más cercanos igual
+            if #targets == 0 then
+                for i = 1, math.min(maxTargets, #fallback) do targets[i] = fallback[i] end
             end
         end)
         local target = targets[1]
