@@ -11480,7 +11480,7 @@ pcall(function()
     -- Tarjeta aparte, bien abajo y con su propio fondo
     local card = Instance.new("Frame", PageFarm)
     card.Name = "ENKY_HybridCard"
-    card.Size = UDim2.new(1, -6, 0, 112)
+    card.Size = UDim2.new(1, -6, 0, 120)
     card.Position = UDim2.new(0, 0, 0, 450)
     card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
     card.BorderSizePixel = 0
@@ -11531,6 +11531,27 @@ pcall(function()
     local clickCount = 0
     local lastHybridGuid = nil
 
+    OPT.hybridRange = OPT.hybridRange or 2000
+    local hRanges = { 500, 1000, 2000, 4000 }
+    local hRangeIdx = 3
+    for i, v in ipairs(hRanges) do if OPT.hybridRange == v then hRangeIdx = i end end
+    local rangeBtn = Instance.new("TextButton", card)
+    rangeBtn.Name = "ENKY_HybridRangeBtn"
+    rangeBtn.Size = UDim2.new(1, -16, 0, 24)
+    rangeBtn.Position = UDim2.new(0, 8, 0, 88)
+    rangeBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+    rangeBtn.Text = "[R] Rango: " .. hRanges[hRangeIdx] .. " ▾"
+    rangeBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+    rangeBtn.Font = Enum.Font.GothamBold
+    rangeBtn.TextSize = 9
+    rangeBtn.ZIndex = 2
+    Instance.new("UICorner", rangeBtn).CornerRadius = UDim.new(0, 5)
+    rangeBtn.MouseButton1Click:Connect(function()
+        hRangeIdx = (hRangeIdx % #hRanges) + 1
+        OPT.hybridRange = hRanges[hRangeIdx]
+        rangeBtn.Text = "[R] Rango: " .. hRanges[hRangeIdx] .. " ▾"
+    end)
+
     spd.MouseButton1Click:Connect(function()
         OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
         spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
@@ -11543,7 +11564,11 @@ pcall(function()
 
         local target = nil
         pcall(function()
+            -- Usar el rango propio del híbrido (500/1000/2000/4000)
+            local savedRange = OPT.sb.range
+            OPT.sb.range = OPT.hybridRange or savedRange
             local enemies = OPT.sb.getSortedEnemies(hrp.Position)
+            OPT.sb.range = savedRange
             for _, e in ipairs(enemies or {}) do
                 local hp = tonumber(e.hp)
                 -- Saltar los que ya murieron aunque el servidor no lo actualizó
