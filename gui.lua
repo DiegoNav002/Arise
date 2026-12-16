@@ -3174,7 +3174,7 @@ PageFarm.Position = UDim2.new(0, 8, 0, 66)
 PageFarm.BackgroundTransparency = 1
 PageFarm.BorderSizePixel = 0
 PageFarm.ScrollBarThickness = 3
-PageFarm.CanvasSize = UDim2.new(0, 0, 0, 470)
+PageFarm.CanvasSize = UDim2.new(0, 0, 0, 580)
 PageFarm.Visible = false
 PageFarm.Parent = MainFrame
 
@@ -11481,7 +11481,7 @@ pcall(function()
     local card = Instance.new("Frame", PageFarm)
     card.Name = "ENKY_HybridCard"
     card.Size = UDim2.new(1, -6, 0, 112)
-    card.Position = UDim2.new(0, 0, 0, 340)
+    card.Position = UDim2.new(0, 0, 0, 450)
     card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
     card.BorderSizePixel = 0
     card.ZIndex = 0
@@ -11529,6 +11529,7 @@ pcall(function()
 
     local hybridOn = false
     local clickCount = 0
+    local lastHybridGuid = nil
 
     spd.MouseButton1Click:Connect(function()
         OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
@@ -11543,12 +11544,27 @@ pcall(function()
         local target = nil
         pcall(function()
             local enemies = OPT.sb.getSortedEnemies(hrp.Position)
-            if enemies and #enemies > 0 then target = enemies[1] end
+            for _, e in ipairs(enemies or {}) do
+                local hp = tonumber(e.hp)
+                -- Saltar los que ya murieron aunque el servidor no lo actualizó
+                if (not hp) or hp > 0 then
+                    target = e
+                    break
+                end
+            end
         end)
         if not target then return end
 
         local guid = target.guid
         local pos = target.pos
+
+        -- Al cambiar de NPC: limpiar estado de heroes para que suelten al muerto
+        if lastHybridGuid ~= guid then
+            lastHybridGuid = guid
+            pcall(function() OPT.sb.clearHeroFlags() end)
+            pcall(function() OPT.sb._lastClickGuid = nil end)
+        end
+
         clickCount = clickCount + 1
 
         -- 1) Ataque estilo Skill Bug (sombras + skills + ult)
