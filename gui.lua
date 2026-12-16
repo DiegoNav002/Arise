@@ -6927,6 +6927,7 @@ do
         if SB.isRunning then return end
         SB.raidLinked = true
         SB.pendingRaidStart = false
+        SB.notInRaidSince = nil
         SB.isRunning = true
         SB.updateVisuals()
         if SB.StatusLabel then
@@ -7385,14 +7386,20 @@ do
 
             -- Si el jugador volvió al mundo (ya no está en ningún mapa de incursión),
             -- apagar el Skill Bug aunque el loop del raid no haya avisado.
+            -- Se da un margen de 10 s para no apagarlo mientras carga la incursión.
             if SB.raidLinked then
                 local nowMap = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
                 local inRaidNow = (nowMap == 50302) or (nowMap == 50403) or (nowMap == 50001)
                     or (nowMap and nowMap >= 50100 and nowMap <= 50200)
                     or (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId and RaidsManager.raidsMapInfo.mapId > 0)
-                if not inRaidNow then
-                    SB.stop("Skill Bug: incursión terminada")
-                    return
+                if inRaidNow then
+                    SB.notInRaidSince = nil
+                else
+                    SB.notInRaidSince = SB.notInRaidSince or tick()
+                    if tick() - SB.notInRaidSince > 10 then
+                        SB.stop("Skill Bug: incursión terminada")
+                        return
+                    end
                 end
             end
 
@@ -7951,7 +7958,11 @@ local function autoRaidLoop()
             -- 3) Esperar 1 s y recién ahí activar el Skill Bug
             -- (en el evento vampiro mapa 1 se salta: usan las habilidades de espada)
             local skipSBHere = false
-            pcall(function() skipSBHere = isEventRaidMap1() end)
+            pcall(function()
+                local mid = RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId
+                local m2 = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
+                if mid == 50001 or mid == 50403 or m2 == 50001 or m2 == 50403 then skipSBHere = true end
+            end)
             if not skipSBHere then
                 if not isRaidRunning then break end
                 RaidStatusLabel.Text = "Estado: Activando Skill Bug en 1 s..."
@@ -8425,7 +8436,12 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
         -- En el evento vampiro (Incursión normal, mapa 1) NO se usa Skill Bug:
         -- ese mapa se resuelve con las habilidades de la espada.
         local skipSB = false
-        pcall(function() skipSB = isEventRaidMap1() end)
+        pcall(function()
+            -- Solo el evento vampiro REAL (mapas 50001/50403), no cualquier raid normal
+            local mid = RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId
+            local m2 = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
+            if mid == 50001 or mid == 50403 or m2 == 50001 or m2 == 50403 then skipSB = true end
+        end)
 
         -- Preparar el Skill Bug, pero NO arrancarlo todavía:
         -- primero el raid hace el TP al jefe, recién ahí se sueltan las pets.
@@ -11480,7 +11496,7 @@ pcall(function()
     -- Tarjeta aparte, bien abajo y con su propio fondo
     local card = Instance.new("Frame", PageFarm)
     card.Name = "ENKY_HybridCard"
-    card.Size = UDim2.new(1, -6, 0, 176)
+    card.Size = UDim2.new(1, -6, 0, 148)
     card.Position = UDim2.new(0, 0, 0, 450)
     card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
     card.BorderSizePixel = 0
@@ -11579,31 +11595,7 @@ pcall(function()
     end)
     paintMulti()
 
-    OPT.hybridChase = OPT.hybridChase or false
-    local chaseBtn = Instance.new("TextButton", card)
-    chaseBtn.Name = "ENKY_HybridChaseBtn"
-    chaseBtn.Size = UDim2.new(1, -16, 0, 24)
-    chaseBtn.Position = UDim2.new(0, 8, 0, 144)
-    chaseBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
-    chaseBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
-    chaseBtn.Font = Enum.Font.GothamBold
-    chaseBtn.TextSize = 9
-    chaseBtn.ZIndex = 2
-    Instance.new("UICorner", chaseBtn).CornerRadius = UDim.new(0, 5)
-    local function paintChase()
-        if OPT.hybridChase then
-            chaseBtn.BackgroundColor3 = Color3.fromRGB(60, 90, 60)
-            chaseBtn.Text = "[T] Perseguir objetivo: SÍ"
-        else
-            chaseBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
-            chaseBtn.Text = "[T] Perseguir objetivo: NO"
-        end
-    end
-    chaseBtn.MouseButton1Click:Connect(function()
-        OPT.hybridChase = not OPT.hybridChase
-        paintChase()
-    end)
-    paintChase()
+
 
     spd.MouseButton1Click:Connect(function()
         OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
@@ -11672,21 +11664,6 @@ pcall(function()
             lastHybridGuid = guid
             pcall(function() OPT.sb.clearHeroFlags() end)
             pcall(function() OPT.sb._lastClickGuid = nil end)
-        end
-
-        -- Perseguir: acercarse al objetivo si está lejos (alcanza a los NPC de atrás)
-        if OPT.hybridChase and pos then
-            local dist = (hrp.Position - pos).Magnitude
-            if dist > 12 then
-                pcall(function()
-                    if target.model then
-                        positionAtTarget(target.model, hrp, true)
-                    else
-                        hrp.AssemblyLinearVelocity = Vector3.zero
-                        hrp.CFrame = CFrame.lookAt(pos + Vector3.new(0, 3, 0), pos)
-                    end
-                end)
-            end
         end
 
         clickCount = clickCount + 1
