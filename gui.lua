@@ -11480,7 +11480,7 @@ pcall(function()
     -- Tarjeta aparte, bien abajo y con su propio fondo
     local card = Instance.new("Frame", PageFarm)
     card.Name = "ENKY_HybridCard"
-    card.Size = UDim2.new(1, -6, 0, 120)
+    card.Size = UDim2.new(1, -6, 0, 148)
     card.Position = UDim2.new(0, 0, 0, 450)
     card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
     card.BorderSizePixel = 0
@@ -11552,6 +11552,32 @@ pcall(function()
         rangeBtn.Text = "[R] Rango: " .. hRanges[hRangeIdx] .. " ▾"
     end)
 
+    OPT.hybridMulti = OPT.hybridMulti or false
+    local multiBtn = Instance.new("TextButton", card)
+    multiBtn.Name = "ENKY_HybridMultiBtn"
+    multiBtn.Size = UDim2.new(1, -16, 0, 24)
+    multiBtn.Position = UDim2.new(0, 8, 0, 116)
+    multiBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+    multiBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+    multiBtn.Font = Enum.Font.GothamBold
+    multiBtn.TextSize = 9
+    multiBtn.ZIndex = 2
+    Instance.new("UICorner", multiBtn).CornerRadius = UDim.new(0, 5)
+    local function paintMulti()
+        if OPT.hybridMulti then
+            multiBtn.BackgroundColor3 = Color3.fromRGB(80, 60, 120)
+            multiBtn.Text = "[M] Multi objetivo (3): SÍ"
+        else
+            multiBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+            multiBtn.Text = "[M] Multi objetivo (3): NO"
+        end
+    end
+    multiBtn.MouseButton1Click:Connect(function()
+        OPT.hybridMulti = not OPT.hybridMulti
+        paintMulti()
+    end)
+    paintMulti()
+
     spd.MouseButton1Click:Connect(function()
         OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
         spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
@@ -11562,22 +11588,24 @@ pcall(function()
         if not hrp then return end
         ensureManagers()
 
-        local target = nil
+        local targets = {}
         pcall(function()
             -- Usar el rango propio del híbrido (500/1000/2000/4000)
             local savedRange = OPT.sb.range
             OPT.sb.range = OPT.hybridRange or savedRange
             local enemies = OPT.sb.getSortedEnemies(hrp.Position)
             OPT.sb.range = savedRange
+            local maxTargets = OPT.hybridMulti and 3 or 1
             for _, e in ipairs(enemies or {}) do
                 local hp = tonumber(e.hp)
                 -- Saltar los que ya murieron aunque el servidor no lo actualizó
                 if (not hp) or hp > 0 then
-                    target = e
-                    break
+                    targets[#targets + 1] = e
+                    if #targets >= maxTargets then break end
                 end
             end
         end)
+        local target = targets[1]
         if not target then return end
 
         local guid = target.guid
@@ -11622,8 +11650,21 @@ pcall(function()
             if pos then deployHeroesToTarget(pos, guid) end
         end)
 
+        -- 4) Multi objetivo: las pets van al principal, el jugador golpea a los demás
+        if OPT.hybridMulti then
+            for i = 2, #targets do
+                local ex = targets[i]
+                pcall(function()
+                    if Remotes and Remotes.PlayerClickAttack then
+                        Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = ex.guid, autoClickEnemyGUID = ex.guid })
+                    end
+                end)
+            end
+        end
+
         if FarmStatusLabel then
-            FarmStatusLabel.Text = string.format("Híbrido: %s (HP: %s) [#%d]", tostring(target.name), tostring(target.hp or "--"), clickCount)
+            local extra = (OPT.hybridMulti and #targets > 1) and (" x" .. #targets) or ""
+            FarmStatusLabel.Text = string.format("Híbrido: %s (HP: %s)%s [#%d]", tostring(target.name), tostring(target.hp or "--"), extra, clickCount)
         end
     end
 
