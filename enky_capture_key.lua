@@ -194,7 +194,12 @@ local remotes = rs:FindFirstChild("Remotes")
 local remote = remotes and remotes:FindFirstChild("ExchangeHaloDrawItem")
 local oldRef = nil
 
+local armed = false
 local function arm()
+	if armed then
+		status.Text = "Ya está armado (no se duplica el hook)."
+		return
+	end
 	local ok, err = pcall(function()
 		-- El juego suele llamar por __namecall, no por InvokeServer directo.
 		if hookmetamethod then
@@ -229,7 +234,9 @@ local function arm()
 			status.Text = "Este executor no soporta hooks."
 		end
 	end)
-	if not ok then
+	if ok then
+		armed = true
+	else
 		status.Text = "Error: " .. tostring(err)
 	end
 end

@@ -963,14 +963,20 @@ end)
 local findTargetRaidEnemy
 local findChestInRaid
 
+local lastEnemyNoClip = 0
 RunService.Stepped:Connect(function()
     if isFarmRunning or isRaidRunning then
-        local enemysFolder = Workspace:FindFirstChild("Enemys")
-        if enemysFolder then
-            for _, enemy in pairs(enemysFolder:GetChildren()) do
-                for _, part in pairs(enemy:GetChildren()) do
-                    if part:IsA("BasePart") and part.CanCollide then
-                        part.CanCollide = false
+        -- Desactivar colisión de enemigos cada 0.25 s (antes era cada frame)
+        local nowNC = tick()
+        if nowNC - lastEnemyNoClip >= 0.25 then
+            lastEnemyNoClip = nowNC
+            local enemysFolder = Workspace:FindFirstChild("Enemys")
+            if enemysFolder then
+                for _, enemy in pairs(enemysFolder:GetChildren()) do
+                    for _, part in pairs(enemy:GetChildren()) do
+                        if part:IsA("BasePart") and part.CanCollide then
+                            part.CanCollide = false
+                        end
                     end
                 end
             end
@@ -10289,14 +10295,18 @@ local okHalo, errHalo = pcall(function()
             end
         end
         table.sort(list, function(a, b) return a.val > b.val end)
+        -- Límite de pruebas para no saturar el servidor al iniciar
         local found = {}
+        local probes = 0
         for _, e in ipairs(list) do
-            if #found >= 2 then break end
+            if #found >= 2 or probes >= 14 then break end
+            probes = probes + 1
             local ok, res = pcall(function() return useRemote:InvokeServer(e.id) end)
             if not (ok and res == true) and bufferRemote then
                 ok, res = pcall(function() return bufferRemote:InvokeServer(e.id) end)
             end
             if ok and res == true then found[#found + 1] = e.id end
+            task.wait(0.05)
         end
         return found[1], found[2]
     end
@@ -10958,12 +10968,17 @@ local okRR, errRR = pcall(function()
         status.Text = "Velocidad: " .. speedModes[speedIndex].name
     end)
 
+    local rrPending = false
     local function doReroll()
         if not rrRemote then
             status.Text = "RerollHalo no existe."
             return false
         end
+        -- Si el servidor aún no respondió, no acumular llamadas
+        if rrPending then return false end
+        rrPending = true
         local ok, res = pcall(function() return rrRemote:InvokeServer(keyType) end)
+        rrPending = false
         if ok then
             rrCount = rrCount + 1
             status.Text = "Reroll #" .. rrCount .. " (" .. keyNames[keyType] .. "): " .. tostring(res)
@@ -11253,11 +11268,16 @@ local okOrn, errOrn = pcall(function()
             or s:find("not enough") or s:find("insufficient") or res:find("不足")
     end
 
+    -- Evita acumular llamadas si el servidor responde lento
+    local ornPending = {}
     local function doOrnOne(id, label, showStatus)
+        if ornPending[id] then return end
+        ornPending[id] = true
         task.spawn(function()
             local ok, res = pcall(function()
                 return ornRemote:InvokeServer({ machineId = id, isAuto = ornIsAuto })
             end)
+            ornPending[id] = nil
             local st = machineState[id]
             local failed = (not ok) or looksLikeError(res)
             if failed and st then
@@ -11325,11 +11345,13 @@ local okOrn, errOrn = pcall(function()
                 while ornOn and page.Parent do
                     local mode = ornSpeeds[ornSpeedIndex]
                     -- Con las 7 máquinas ya va en paralelo: no multiplicar el burst
+                    -- y poner un piso de espera para no saturar el servidor.
                     local burst = runAll and 1 or mode.burst
+                    local delay = runAll and math.max(mode.delay, 0.35) or mode.delay
                     for _ = 1, burst do
                         task.spawn(function() doOrn() end)
                     end
-                    task.wait(mode.delay)
+                    task.wait(delay)
                 end
             end)
         else
