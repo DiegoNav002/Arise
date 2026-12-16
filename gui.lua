@@ -6793,25 +6793,7 @@ local function autoFarmMapLoop()
             serverConfirmedAlive[guid] = nil
         else
             local stallElapsed = tick() - (lockedFarmLastHpDropAt or 0)
-
-            -- HÍBRIDO: si el NPC no baja de vida, sumar el ataque del Skill Bug
-            -- (más rápido para tanques) sin detener el farmeo.
-            if OPT.hybridFarm and not (OPT.sb and OPT.sb.isRunning) and target and pos and stallElapsed >= 1.0 then
-                if tick() >= (OPT.hybridNextAt or 0) then
-                    OPT.hybridNextAt = tick() + 0.5
-                    pcall(function()
-                        OPT.sb.stepTarget(
-                            { guid = guid, pos = pos, name = target.name, hp = target.hp, level = target.level },
-                            true, guid, hrp, true
-                        )
-                    end)
-                    FarmStatusLabel.Text = "Híbrido: " .. tostring(target.name) .. " lento → Skill Bug"
-                end
-            end
-
             local stallLimit = (#stackedGuids > 0) and 1.5 or 2.5
-            -- Con híbrido, darle más tiempo al Skill Bug antes de cambiar de NPC
-            if OPT.hybridFarm then stallLimit = math.max(stallLimit, 5) end
             if stallElapsed >= stallLimit then
                 local fails = (farmStuckFailCount[guid] or 0) + 1
                 farmStuckFailCount[guid] = fails
@@ -8866,11 +8848,11 @@ pcall(function()
 end)
 
 
--- ENKY: selector de rango del Skill Bug (500 / 1000 / 2000)
+-- ENKY: selector de rango del Skill Bug (500 / 1000 / 2000 / 4000)
 pcall(function()
-    local ranges = { 500, 1000, 2000 }
+    local ranges = { 500, 1000, 2000, 4000 }
     local idx = 3
-    if OPT.sb.range == 1000 then idx = 2 elseif OPT.sb.range == 500 then idx = 1 end
+    for i, v in ipairs(ranges) do if OPT.sb.range == v then idx = i end end
     OPT.sb.range = ranges[idx]
 
     if OPT.sb.SpeedBtn then
@@ -8895,9 +8877,9 @@ pcall(function()
 end)
 
 
--- ENKY: selector manual de distancia de ataque del farmeo
+-- ENKY: selector manual de distancia de ataque del farmeo (500 / 1000 / 2000 / 4000)
 pcall(function()
-    local ranges = { 500, 1000, 2000 }
+    local ranges = { 500, 1000, 2000, 4000 }
     local idx = 3
     for i, v in ipairs(ranges) do if ENKY_farmRange == v then idx = i end end
     ENKY_farmRange = ranges[idx]
@@ -11481,37 +11463,142 @@ end
 
 
 -- ============================================================
--- ENKY · HÍBRIDO: farmeo + Skill Bug cuando el NPC es tanque
--- (el botón vive en la página [F] Granja)
+-- ENKY · AUTO HÍBRIDO (independiente)
+-- Combina el ataque del farmeo + el motor del Skill Bug sobre el
+-- mismo NPC. Se prende y empieza a matar solo.
 -- ============================================================
 pcall(function()
     OPT.hybridFarm = OPT.hybridFarm or false
+    OPT.hybridSpeedIndex = OPT.hybridSpeedIndex or 1
+
+    local speeds = {
+        { name = "Normal", delay = 0.40 },
+        { name = "Rápido", delay = 0.20 },
+        { name = "TURBO",  delay = 0.08 },
+    }
+
+    -- Separador + título para que no quede pegado al Skill Bug
+    local sep = Instance.new("Frame", PageFarm)
+    sep.Name = "ENKY_HybridSep"
+    sep.Size = UDim2.new(1, -6, 0, 1)
+    sep.Position = UDim2.new(0, 0, 0, 258)
+    sep.BackgroundColor3 = Color3.fromRGB(60, 100, 140)
+    sep.BorderSizePixel = 0
+
+    local hdr = Instance.new("TextLabel", PageFarm)
+    hdr.Name = "ENKY_HybridHeader"
+    hdr.Size = UDim2.new(1, -6, 0, 16)
+    hdr.Position = UDim2.new(0, 0, 0, 264)
+    hdr.BackgroundTransparency = 1
+    hdr.Text = "[H] HÍBRIDO · farmeo + Skill Bug"
+    hdr.TextColor3 = Color3.fromRGB(0, 229, 255)
+    hdr.Font = Enum.Font.GothamBold
+    hdr.TextSize = 10
+    hdr.TextXAlignment = Enum.TextXAlignment.Left
+
     local btn = Instance.new("TextButton", PageFarm)
     btn.Name = "ENKY_HybridBtn"
     btn.Size = UDim2.new(1, -6, 0, 26)
-    btn.Position = UDim2.new(0, 0, 0, 250)
+    btn.Position = UDim2.new(0, 0, 0, 284)
     btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-    btn.Text = "[H] Híbrido con Skill Bug: NO"
+    btn.Text = "[H] AUTO HÍBRIDO: OFF"
     btn.TextColor3 = Color3.fromRGB(180, 180, 180)
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 10
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
 
-    local function paint()
-        if OPT.hybridFarm then
-            btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
-            btn.Text = "[H] Híbrido con Skill Bug: SÍ"
-            btn.TextColor3 = Color3.fromRGB(150, 255, 170)
-        else
-            btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-            btn.Text = "[H] Híbrido con Skill Bug: NO"
-            btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+    local spd = Instance.new("TextButton", PageFarm)
+    spd.Name = "ENKY_HybridSpeedBtn"
+    spd.Size = UDim2.new(1, -6, 0, 24)
+    spd.Position = UDim2.new(0, 0, 0, 314)
+    spd.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
+    spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
+    spd.TextColor3 = Color3.fromRGB(220, 225, 235)
+    spd.Font = Enum.Font.GothamBold
+    spd.TextSize = 9
+    Instance.new("UICorner", spd).CornerRadius = UDim.new(0, 5)
+
+    local hybridOn = false
+    local clickCount = 0
+
+    spd.MouseButton1Click:Connect(function()
+        OPT.hybridSpeedIndex = (OPT.hybridSpeedIndex % #speeds) + 1
+        spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
+    end)
+
+    local function hybridTick()
+        local hrp = getRootPart()
+        if not hrp then return end
+        ensureManagers()
+
+        local target = nil
+        pcall(function()
+            local enemies = OPT.sb.getSortedEnemies(hrp.Position)
+            if enemies and #enemies > 0 then target = enemies[1] end
+        end)
+        if not target then return end
+
+        local guid = target.guid
+        local pos = target.pos
+        clickCount = clickCount + 1
+
+        -- 1) Ataque estilo Skill Bug (sombras + skills + ult)
+        pcall(function()
+            OPT.sb.stepTarget(target, true, guid, hrp, true)
+        end)
+
+        -- 2) Ataque estilo farmeo (paquete directo + botón de arma)
+        pcall(function()
+            if Remotes and Remotes.PlayerClickAttack then
+                Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = guid, autoClickEnemyGUID = guid })
+            end
+        end)
+        pcall(function()
+            local mainPanel = UIManager and UIManager.panelDict and UIManager.panelDict[UIManager.UIPanelName.MainPanel]
+            if mainPanel then
+                if mainPanel.weaponSkillBtn and mainPanel.weaponSkillBtn.Visible then
+                    mainPanel.isCanClickWeaponSkillBtn = true
+                    if mainPanel.weaponSkillTimer then mainPanel.weaponSkillTimer = 0 end
+                    mainPanel:OnWeaponSkillBtnClick()
+                else
+                    mainPanel.isCanClick = true
+                    mainPanel:OnPlayerAttackBtnClick()
+                end
+            end
+        end)
+
+        -- 3) Desplegar pets en el objetivo
+        pcall(function()
+            if pos then deployHeroesToTarget(pos, guid) end
+        end)
+
+        if FarmStatusLabel then
+            FarmStatusLabel.Text = string.format("Híbrido: %s (HP: %s) [#%d]", tostring(target.name), tostring(target.hp or "--"), clickCount)
         end
     end
+
     btn.MouseButton1Click:Connect(function()
-        OPT.hybridFarm = not OPT.hybridFarm
-        paint()
+        hybridOn = not hybridOn
+        OPT.hybridFarm = hybridOn
+        if hybridOn then
+            -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques
+            pcall(function() OPT.sb.stopOtherLoops() end)
+            if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
+            btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
+            btn.Text = "[H] AUTO HÍBRIDO: ON"
+            btn.TextColor3 = Color3.fromRGB(150, 255, 170)
+            task.spawn(function()
+                while hybridOn and ScreenGui and ScreenGui.Parent do
+                    pcall(hybridTick)
+                    task.wait(speeds[OPT.hybridSpeedIndex].delay)
+                end
+            end)
+        else
+            btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+            btn.Text = "[H] AUTO HÍBRIDO: OFF"
+            btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+            if FarmStatusLabel then FarmStatusLabel.Text = "Estado: Híbrido detenido" end
+        end
     end)
-    paint()
 end)
 
