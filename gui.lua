@@ -928,6 +928,9 @@ end
 
 local isRaidRunning = false
 local isFarmRunning = false
+-- Generación de cada loop: evita que dos loops viejos corran a la vez
+local raidGen = 0
+local farmGen = 0
 local antiAfkEnabled = true
 local combatGroundMode = true -- ยืนบนพื้น (ไม่ลอยฟ้า) ตามที่ต้องการ
 local bossPriorityEnabled = true
@@ -954,6 +957,7 @@ pcall(function()
         end
     end)
 end)
+
 
 -- ====================================================================
 -- ====================================================================
@@ -1676,6 +1680,7 @@ pcall(function()
         end
     end)
 end)
+
 
 -- Hook ดักจับ CollectGui ที่อาจถูกสร้างบนตัวละคร
 local function hookCharacterDropPopups(char)
@@ -2489,6 +2494,7 @@ pcall(function()
     end)
 end)
 
+
 task.spawn(function()
     pcall(function()
         local CoreGui = game:GetService("CoreGui")
@@ -2508,6 +2514,7 @@ task.spawn(function()
         end
     end)
 end)
+
 
 -- ====================================================================
 -- ฟังก์ชันวาปไปยังแมพเป้าหมายอย่างปลอดภัย (รองรับทั้งแมพปกติและดันเจี้ยนเรด)
@@ -6458,6 +6465,8 @@ end)
 -- ลูปทำงาน: ตีมอนทั้งแมพ (Auto Farm All Mobs Loop)
 -- ====================================================================
 local function autoFarmMapLoop()
+    farmGen = farmGen + 1
+    local myGen = farmGen
     removeSafePlatform()
     local lastSeenGuids = {}
     local candidateIndex = 1
@@ -6470,7 +6479,7 @@ local function autoFarmMapLoop()
     local serverConfirmedAlive = {}
     local lastServerAcceptedClickGuid = nil
 
-    while isFarmRunning do
+    while isFarmRunning and myGen == farmGen do
         ensureManagers()
         if hideDropsEnabled then applyDropVisibility() end
         local hrp = getRootPart()
@@ -7377,11 +7386,13 @@ do
     end
 
     function SB.runLoop()
+        SB.gen = (SB.gen or 0) + 1
+        local myGen = SB.gen
         removeSafePlatform()
         SB.ensureHooks()
         SB.lockBattleService(true)
 
-        while SB.isRunning and ScreenGui and ScreenGui.Parent do
+        while SB.isRunning and myGen == SB.gen and ScreenGui and ScreenGui.Parent do
             ensureManagers()
 
             -- Si el jugador volvió al mundo (ya no está en ningún mapa de incursión),
@@ -7509,7 +7520,8 @@ do
         SB.ultHoldUntil = 0
         SB.clearHeroFlags()
         removeSafePlatform()
-        if SB.StatusLabel then
+        -- No pisar el estado si otra generación ya tomó el control
+        if myGen == SB.gen and SB.StatusLabel then
             SB.StatusLabel.Text = "Skill Bug: Idle"
         end
     end
@@ -7586,7 +7598,10 @@ end
 -- ลูปทำงาน: ลงเรดอัตโนมัติ (Auto Raid Loop)
 -- ====================================================================
 local function autoRaidLoop()
-    while isRaidRunning do
+    -- Si ya había un loop vivo, esta generación lo reemplaza y el viejo sale
+    raidGen = raidGen + 1
+    local myGen = raidGen
+    while isRaidRunning and myGen == raidGen do
         task.wait(0.1)
         ensureManagers()
 
@@ -7879,7 +7894,7 @@ local function autoRaidLoop()
 
             -- รอโหลดเข้าแมพเรด
             local enterTimeout = 0
-            while isRaidRunning and enterTimeout < 8 do
+            while isRaidRunning and enterTimeout < 12 do
                 task.wait(0.15)
                 enterTimeout = enterTimeout + 0.15
                 local mapNow = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
@@ -7899,7 +7914,7 @@ local function autoRaidLoop()
 
             -- รอให้โมเดลบอสหรือมอนสเตอร์เกิดในแมพ (สำหรับเรดชั้นใหม่ที่ไม่เคยเข้า ให้เวลาระบบโหลด Asset นานขึ้นถึง 16 วินาที)
             local isAscEntry = (mapCfg and mapCfg.isAscension) or (raidTypeIndex == 2 or raidTypeIndex == 3) or (currentMap == 50302)
-            local maxWaitBossTime = isAscEntry and 16.0 or 8.0
+            local maxWaitBossTime = isAscEntry and 16.0 or 12.0
             local waitBossTimeout = 0
             local savedBossModel = nil
             local savedBossPos = nil
@@ -7991,7 +8006,15 @@ local function autoRaidLoop()
 
                 -- ตรวจสอบว่ายังอยู่ในแมพเรดหรือไม่ (ไม่หลุดหรือออกจากเรดก่อนกำหนด)
                 local currentMapNow = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
-                if currentMapNow ~= mapCfg.raidMapId then
+                -- Acepta cualquier mapa de incursión (antes solo mapCfg.raidMapId y
+                -- en raids de evento se salía al instante: por eso "a veces falla")
+                local stillInRaid = (currentMapNow == mapCfg.raidMapId)
+                    or (currentMapNow == 50302)
+                    or (currentMapNow == 50403)
+                    or (currentMapNow == 50001)
+                    or (currentMapNow and currentMapNow >= 50100 and currentMapNow <= 50200)
+                    or (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId and RaidsManager.raidsMapInfo.mapId > 0)
+                if not stillInRaid then
                     break
                 end
 
@@ -8385,19 +8408,22 @@ local function autoRaidLoop()
     end
 
     -- Si el loop terminó solo (incursión completada), apagar el botón y el Skill Bug
-    if isRaidRunning then
-        isRaidRunning = false
-        ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-        ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
-        saveBotState(false)
+    -- (solo si esta generación sigue siendo la activa)
+    if myGen == raidGen then
+        if isRaidRunning then
+            isRaidRunning = false
+            ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+            ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
+            saveBotState(false)
+        end
+        if OPT and OPT.sb then
+            OPT.sb.raidLinked = false
+            OPT.sb.pendingRaidStart = false
+            if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
+        end
+        removeSafePlatform()
+        RaidStatusLabel.Text = "Estado: Detenido"
     end
-    if OPT and OPT.sb then
-        OPT.sb.raidLinked = false
-        OPT.sb.pendingRaidStart = false
-        if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
-    end
-    removeSafePlatform()
-    RaidStatusLabel.Text = "Estado: Detenido"
 end
 
 -- ====================================================================
@@ -10149,7 +10175,7 @@ local okHalo, errHalo = pcall(function()
         Name = "ENKY_HaloPage", Size = UDim2.new(1, -156, 1, -40),
         Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
         BorderSizePixel = 0, Visible = false, ZIndex = 5, ScrollBarThickness = 4,
-        CanvasSize = UDim2.new(0, 0, 0, 540)
+        CanvasSize = UDim2.new(0, 0, 0, 640)
     })
     mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
     local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
@@ -10772,6 +10798,33 @@ local okHalo, errHalo = pcall(function()
     end
     forceBtn.MouseButton1Click:Connect(function() tryForce(false) end)
     forceBufBtn.MouseButton1Click:Connect(function() tryForce(true) end)
+
+    -- Detección visible: prueba de mejor a peor y muestra qué IDs respondieron
+    local detectBtn = mk(page, "TextButton", {
+        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 600),
+        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[?] Detectar mis halos (daño/dinero)",
+        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+    })
+    mk(detectBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
+    detectBtn.MouseButton1Click:Connect(function()
+        status.TextColor3 = muted
+        status.Text = "Detectando halos..."
+        task.spawn(function()
+            local d1, d2 = bestIds(21)
+            local m1, m2 = bestIds(1)
+            out.Text = "Daño:  " .. tostring(d1) .. ", " .. tostring(d2)
+                .. "\nDinero: " .. tostring(m1) .. ", " .. tostring(m2)
+                .. "\n\nSi falta alguno, ponelo a mano en los campos."
+            status.TextColor3 = cyan
+            status.Text = "Detección lista."
+            -- Dejar puesto el mejor de daño
+            if d1 then
+                lastApplyTick = 0
+                currentMode = ""
+                setPair("daño", d1, d2)
+            end
+        end)
+    end)
 
     consultBtn.MouseButton1Click:Connect(function()
         local lines = {}
@@ -11493,49 +11546,40 @@ pcall(function()
         { name = "TURBO",  delay = 0.08 },
     }
 
-    -- Tarjeta aparte, bien abajo y con su propio fondo
-    local card = Instance.new("Frame", PageFarm)
-    card.Name = "ENKY_HybridCard"
-    card.Size = UDim2.new(1, -6, 0, 148)
-    card.Position = UDim2.new(0, 0, 0, 450)
-    card.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
-    card.BorderSizePixel = 0
-    card.ZIndex = 0
-    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
-    local cardStroke = Instance.new("UIStroke", card)
-    cardStroke.Color = Color3.fromRGB(30, 70, 110)
-    cardStroke.Thickness = 1
-    cardStroke.Transparency = 0.5
+    -- Igual que las otras secciones: separador + título y botones sueltos
+    local sep = Instance.new("Frame", PageFarm)
+    sep.Name = "ENKY_HybridSep"
+    sep.Size = UDim2.new(1, -6, 0, 1)
+    sep.Position = UDim2.new(0, 0, 0, 448)
+    sep.BackgroundColor3 = Color3.fromRGB(60, 100, 140)
+    sep.BorderSizePixel = 0
 
-    local hdr = Instance.new("TextLabel", card)
+    local hdr = Instance.new("TextLabel", PageFarm)
     hdr.Name = "ENKY_HybridHeader"
-    hdr.Size = UDim2.new(1, -16, 0, 16)
-    hdr.Position = UDim2.new(0, 8, 0, 6)
+    hdr.Size = UDim2.new(1, -6, 0, 16)
+    hdr.Position = UDim2.new(0, 0, 0, 452)
     hdr.BackgroundTransparency = 1
-    hdr.Text = "[H] HÍBRIDO · farmeo + Skill Bug"
-    hdr.TextColor3 = Color3.fromRGB(0, 229, 255)
+    hdr.Text = "⚡ Híbrido (farmeo + Skill Bug)"
+    hdr.TextColor3 = Color3.fromRGB(255, 205, 95)
     hdr.Font = Enum.Font.GothamBold
     hdr.TextSize = 10
     hdr.TextXAlignment = Enum.TextXAlignment.Left
-    hdr.ZIndex = 2
 
-    local btn = Instance.new("TextButton", card)
+    local btn = Instance.new("TextButton", PageFarm)
     btn.Name = "ENKY_HybridBtn"
-    btn.Size = UDim2.new(1, -16, 0, 26)
-    btn.Position = UDim2.new(0, 8, 0, 28)
+    btn.Size = UDim2.new(1, -6, 0, 26)
+    btn.Position = UDim2.new(0, 0, 0, 470)
     btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
     btn.Text = "[H] AUTO HÍBRIDO: OFF"
     btn.TextColor3 = Color3.fromRGB(180, 180, 180)
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 10
-    btn.ZIndex = 2
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
 
-    local spd = Instance.new("TextButton", card)
+    local spd = Instance.new("TextButton", PageFarm)
     spd.Name = "ENKY_HybridSpeedBtn"
-    spd.Size = UDim2.new(1, -16, 0, 24)
-    spd.Position = UDim2.new(0, 8, 0, 60)
-    spd.ZIndex = 2
+    spd.Size = UDim2.new(1, -6, 0, 24)
+    spd.Position = UDim2.new(0, 0, 0, 498)
     spd.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
     spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
     spd.TextColor3 = Color3.fromRGB(220, 225, 235)
@@ -11552,10 +11596,10 @@ pcall(function()
     local hRanges = { 500, 1000, 2000, 4000 }
     local hRangeIdx = 3
     for i, v in ipairs(hRanges) do if OPT.hybridRange == v then hRangeIdx = i end end
-    local rangeBtn = Instance.new("TextButton", card)
+    local rangeBtn = Instance.new("TextButton", PageFarm)
     rangeBtn.Name = "ENKY_HybridRangeBtn"
-    rangeBtn.Size = UDim2.new(1, -16, 0, 24)
-    rangeBtn.Position = UDim2.new(0, 8, 0, 88)
+    rangeBtn.Size = UDim2.new(1, -6, 0, 24)
+    rangeBtn.Position = UDim2.new(0, 0, 0, 524)
     rangeBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
     rangeBtn.Text = "[R] Rango: " .. hRanges[hRangeIdx] .. " ▾"
     rangeBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
@@ -11570,10 +11614,10 @@ pcall(function()
     end)
 
     OPT.hybridMulti = OPT.hybridMulti or false
-    local multiBtn = Instance.new("TextButton", card)
+    local multiBtn = Instance.new("TextButton", PageFarm)
     multiBtn.Name = "ENKY_HybridMultiBtn"
-    multiBtn.Size = UDim2.new(1, -16, 0, 24)
-    multiBtn.Position = UDim2.new(0, 8, 0, 116)
+    multiBtn.Size = UDim2.new(1, -6, 0, 24)
+    multiBtn.Position = UDim2.new(0, 0, 0, 550)
     multiBtn.BackgroundColor3 = Color3.fromRGB(50, 55, 75)
     multiBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
     multiBtn.Font = Enum.Font.GothamBold
@@ -11679,6 +11723,12 @@ pcall(function()
                 Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = guid, autoClickEnemyGUID = guid })
             end
         end)
+        -- Señal de auto-click skill que usa el propio juego
+        pcall(function()
+            if Remotes and Remotes.PlayerClickAttackSkill then
+                Remotes.PlayerClickAttackSkill:FireServer({ autoClickEnemyGUID = guid })
+            end
+        end)
         pcall(function()
             local mainPanel = UIManager and UIManager.panelDict and UIManager.panelDict[UIManager.UIPanelName.MainPanel]
             if mainPanel then
@@ -11739,5 +11789,72 @@ pcall(function()
             if FarmStatusLabel then FarmStatusLabel.Text = "Estado: Híbrido detenido" end
         end
     end)
+end)
+
+
+-- ============================================================
+-- ENKY · restaurar la seccion correcta al des-minimizar
+-- (el switchTab original solo conoce las 5 pestañas base)
+-- ============================================================
+pcall(function()
+    if not OPT.MinimizeBtn then return end
+    OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        task.defer(function()
+            if MainFrame.Size.Y.Offset <= 30 then return end
+            local map = {
+                [6]  = MainFrame:FindFirstChild("ENKY_PotionsPageFinal"),
+                [8]  = MainFrame:FindFirstChild("ENKY_HaloPage"),
+                [9]  = MainFrame:FindFirstChild("ENKY_RerollPage"),
+                [10] = MainFrame:FindFirstChild("ENKY_OrnPage"),
+                [11] = MainFrame:FindFirstChild("ENKY_TpPage"),
+            }
+            local pg2 = map[OPT.currentTab]
+            if pg2 then pg2.Visible = true end
+        end)
+    end)
+end)
+
+
+-- ============================================================
+-- ENKY · unificar el menú lateral (mismo diseño para todos)
+-- ============================================================
+pcall(function()
+    local navs = {
+        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
+        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
+        TabBar:FindFirstChild("ENKY_TpNav"),
+        TabBar:FindFirstChild("ENKY_HaloNav"),
+        TabBar:FindFirstChild("ENKY_RerollNav"),
+        TabBar:FindFirstChild("ENKY_OrnNav"),
+    }
+    local spacing, startY = 28, 18
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    local idx = 0
+    for k = 1, #navs do
+        local b = navs[k]
+        if b then
+            idx = idx + 1
+            local myPos = startY + (idx - 1) * spacing
+            b.Size = UDim2.new(1, -12, 0, 26)
+            b.Position = UDim2.new(0, 6, 0, myPos)
+            b.BackgroundColor3 = Color3.fromRGB(16, 24, 42)
+            b.TextColor3 = Color3.fromRGB(150, 170, 195)
+            b.Font = Enum.Font.GothamBold
+            b.TextSize = 9
+            b.TextXAlignment = Enum.TextXAlignment.Left
+            b.ZIndex = 6
+            if not b:FindFirstChildOfClass("UICorner") then
+                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+            end
+            local s = b:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", b)
+            s.Color = Color3.fromRGB(40, 90, 140)
+            s.Thickness = 1
+            s.Transparency = 0.7
+            b.MouseButton1Click:Connect(function()
+                if bar then bar.Position = UDim2.new(0, 6, 0, myPos + 4) end
+            end)
+        end
+    end
+    if bar then bar.Position = UDim2.new(0, 6, 0, startY + 4) end
 end)
 
