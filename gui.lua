@@ -11863,6 +11863,10 @@ pcall(function()
         for j, bb in ipairs(all) do
             bb.BackgroundColor3 = (j == i) and activeBg or inactiveBg
             bb.TextColor3 = (j == i) and activeTxt or inactiveTxt
+            -- Mismo diseño exacto en las 10 (tamaño 10 como las originales)
+            bb.Font = Enum.Font.GothamBold
+            bb.TextSize = 10
+            bb.TextXAlignment = Enum.TextXAlignment.Left
         end
         if bar then bar.Position = UDim2.new(0, 6, 0, startY + (i - 1) * spacing + 4) end
     end
