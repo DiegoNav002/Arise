@@ -11857,7 +11857,9 @@ pcall(function()
         end
     end
 
+    local navSelected = 1
     local function select(i)
+        if i < 1 or i > #all then return end
         for j, bb in ipairs(all) do
             bb.BackgroundColor3 = (j == i) and activeBg or inactiveBg
             bb.TextColor3 = (j == i) and activeTxt or inactiveTxt
@@ -11866,8 +11868,26 @@ pcall(function()
     end
 
     for i, b in ipairs(all) do
-        b.MouseButton1Click:Connect(function() select(i) end)
+        b.MouseButton1Click:Connect(function()
+            navSelected = i
+            select(i)
+        end)
     end
     select(1)
+
+    -- Refuerzo periódico: si otro bloque repinta los botones, se corrige solo
+    task.spawn(function()
+        while TabBar and TabBar.Parent do
+            task.wait(0.4)
+            pcall(function()
+                if MainFrame.Size.Y.Offset <= 30 then return end
+                -- Seguir la sección abierta aunque se abra desde otro botón
+                local map = { [6] = 6, [7] = 7, [8] = 8, [9] = 9, [10] = 10, [11] = 7 }
+                local idx = map[OPT.currentTab]
+                if idx then navSelected = idx end
+                select(navSelected)
+            end)
+        end
+    end)
 end)
 
