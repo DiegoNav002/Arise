@@ -11829,16 +11829,20 @@ pcall(function()
     }
     local spacing, startY = 28, 18
     local bar = TabBar:FindFirstChild("ENKYActiveBar")
-    local idx = 0
+
+    local activeBg   = Color3.fromRGB(50, 55, 75)
+    local inactiveBg = Color3.fromRGB(16, 24, 42)
+    local activeTxt  = Color3.fromRGB(255, 255, 255)
+    local inactiveTxt = Color3.fromRGB(150, 170, 195)
+
+    local all = {}
     for k = 1, #navs do
         local b = navs[k]
         if b then
-            idx = idx + 1
-            local myPos = startY + (idx - 1) * spacing
+            all[#all + 1] = b
+            local myPos = startY + (#all - 1) * spacing
             b.Size = UDim2.new(1, -12, 0, 26)
             b.Position = UDim2.new(0, 6, 0, myPos)
-            b.BackgroundColor3 = Color3.fromRGB(16, 24, 42)
-            b.TextColor3 = Color3.fromRGB(150, 170, 195)
             b.Font = Enum.Font.GothamBold
             b.TextSize = 9
             b.TextXAlignment = Enum.TextXAlignment.Left
@@ -11850,11 +11854,20 @@ pcall(function()
             s.Color = Color3.fromRGB(40, 90, 140)
             s.Thickness = 1
             s.Transparency = 0.7
-            b.MouseButton1Click:Connect(function()
-                if bar then bar.Position = UDim2.new(0, 6, 0, myPos + 4) end
-            end)
         end
     end
-    if bar then bar.Position = UDim2.new(0, 6, 0, startY + 4) end
+
+    local function select(i)
+        for j, bb in ipairs(all) do
+            bb.BackgroundColor3 = (j == i) and activeBg or inactiveBg
+            bb.TextColor3 = (j == i) and activeTxt or inactiveTxt
+        end
+        if bar then bar.Position = UDim2.new(0, 6, 0, startY + (i - 1) * spacing + 4) end
+    end
+
+    for i, b in ipairs(all) do
+        b.MouseButton1Click:Connect(function() select(i) end)
+    end
+    select(1)
 end)
 
