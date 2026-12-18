@@ -1885,7 +1885,7 @@ local function deployHeroesToTarget(targetPos, targetGuid)
 
                     heroEntity.isMove = false
                     heroEntity.enemyPos = targetPos
-                    heroEntity.fightingPos = hrp.Position
+                    heroEntity.fightingPos = targetPos
                     heroEntity.isLookAtTarget = true
                     heroEntity.currentState = 2 -- HeroEntity.state.Attack
 
@@ -6136,6 +6136,7 @@ QuirkPickTargetBtn.MouseButton1Click:Connect(function()
 end)
 
 local function autoQuirkLoop()
+    if OPT.stopHybrid then OPT.stopHybrid() end
     quirkRollCount = 0
     QuirkStatusLabel.TextColor3 = Color3.fromRGB(200, 200, 255)
     local modeTitle = (quirkTypeIndex == 3 and "Grado de equipo" or (quirkTypeIndex == 2 and "Rasgo de arma" or "Rasgo de héroe"))
@@ -6473,6 +6474,7 @@ end)
 -- ลูปทำงาน: ตีมอนทั้งแมพ (Auto Farm All Mobs Loop)
 -- ====================================================================
 local function autoFarmMapLoop()
+    if OPT.stopHybrid then OPT.stopHybrid() end
     farmGen = farmGen + 1
     local myGen = farmGen
     removeSafePlatform()
@@ -6777,18 +6779,28 @@ local function autoFarmMapLoop()
 
         -- ตรวจสอบการตายและตรวจจับมอนบัคซ้อนกันที่ตีไม่เข้า (Fast Kill + Overlap Stall Detector)
         local targetDied = false
-        for checkTick = 1, 5 do
-            task.wait(0.1)
+        local lastHpNow = nil
+        for checkTick = 1, 4 do
+            task.wait(0.05)
             local checkEnt = EnemyManager and EnemyManager.enemyEntitys and EnemyManager.enemyEntitys[guid]
-            local hpNow = checkEnt and checkEnt.data and tonumber(checkEnt.data.hp)
-            local hasDeathM1 = model and model:FindFirstChild("DeathM1", true) ~= nil
+            local checkModel = checkEnt and (checkEnt.character or checkEnt.model or checkEnt.entityModel) or model
+            local hum = checkModel and checkModel:FindFirstChildWhichIsA("Humanoid")
+            local hpNow = (checkEnt and checkEnt.data and tonumber(checkEnt.data.hp))
+                or (hum and hum.Health)
+            local hasDeathM1 = checkModel and checkModel:FindFirstChild("DeathM1", true) ~= nil
+            local diedAttribute = checkModel and checkModel:GetAttribute("Died") == true
 
-            if not checkEnt or checkEnt.isLive == false or checkEnt.isDeathEffectPlayed == true or (hpNow and hpNow <= 0) or hasDeathM1 then
+            local deadEvidence = (checkEnt and (checkEnt.isLive == false or checkEnt.isDeathEffectPlayed == true))
+                or (hpNow and hpNow <= 0) or hasDeathM1 or diedAttribute
+            if not checkEnt and not checkModel then deadEvidence = true end
+
+            if deadEvidence then
                 targetDied = true
                 break
             end
 
             if hpNow then
+                lastHpNow = hpNow
                 if not lockedFarmLastHp or hpNow < lockedFarmLastHp then
                     lockedFarmLastHp = hpNow
                     lockedFarmLastHpDropAt = tick()
@@ -6796,7 +6808,7 @@ local function autoFarmMapLoop()
                 end
             end
 
-            if checkTick == 3 and pos then
+            if checkTick == 2 and pos then
                 deployHeroesToTarget(pos, guid)
             end
         end
@@ -6811,7 +6823,8 @@ local function autoFarmMapLoop()
         else
             local stallElapsed = tick() - (lockedFarmLastHpDropAt or 0)
             local stallLimit = (#stackedGuids > 0) and 1.5 or 2.5
-            if stallElapsed >= stallLimit then
+            -- Solo declarar trabado si hay una lectura válida de vida.
+            if lastHpNow and stallElapsed >= stallLimit then
                 local fails = (farmStuckFailCount[guid] or 0) + 1
                 farmStuckFailCount[guid] = fails
                 farmStuckCooldownUntil[guid] = tick() + 4.5
@@ -7394,6 +7407,7 @@ do
     end
 
     function SB.runLoop()
+        if OPT.stopHybrid then OPT.stopHybrid() end
         SB.gen = (SB.gen or 0) + 1
         local myGen = SB.gen
         removeSafePlatform()
@@ -7606,6 +7620,7 @@ end
 -- ลูปทำงาน: ลงเรดอัตโนมัติ (Auto Raid Loop)
 -- ====================================================================
 local function autoRaidLoop()
+    if OPT.stopHybrid then OPT.stopHybrid() end
     -- Si ya había un loop vivo, esta generación lo reemplaza y el viejo sale
     raidGen = raidGen + 1
     local myGen = raidGen
@@ -10785,8 +10800,15 @@ pcall(function()
     Instance.new("UICorner", spd).CornerRadius = UDim.new(0, 5)
 
     local hybridOn = false
+    local hybridGen = 0
     local clickCount = 0
     local lastHybridGuid = nil
+    local hybridLastHp = nil
+    local hybridLastProgressAt = 0
+    local hybridDeployAt = 0
+    local hybridMultiAt = 0
+    local hybridStatusAt = 0
+    local hybridAutoFindSaved = nil
     local hSkip = {} -- NPCs recién muertos: se evitan un rato para no quedarse en el mismo spawn
 
     OPT.hybridRange = OPT.hybridRange or 2000
@@ -10843,148 +10865,209 @@ pcall(function()
         spd.Text = "[=] Vel. Híbrido: " .. speeds[OPT.hybridSpeedIndex].name .. " ▾"
     end)
 
+    local function hybridEnemyDying(e)
+        if not e then return true end
+        local hp = tonumber(e.hp)
+        if hp and hp <= 0 then return true end
+        local m = e.model
+        if m then
+            if m:GetAttribute("Died") == true then return true end
+            local hum = m:FindFirstChildWhichIsA("Humanoid")
+            if hum and hum.Health <= 0 then return true end
+            if m:FindFirstChild("DeathM1", true) then return true end
+        end
+        return false
+    end
+
     local function hybridTick()
         local hrp = getRootPart()
         if not hrp then return end
         ensureManagers()
 
-        local targets = {}
-        pcall(function()
-            -- Usar el rango propio del híbrido (500/1000/2000/4000)
-            local savedRange = OPT.sb.range
-            OPT.sb.range = OPT.hybridRange or savedRange
-            local enemies = OPT.sb.getSortedEnemies(hrp.Position)
-            OPT.sb.range = savedRange
-            enemies = enemies or {}
+        local enemies = getAllMapEnemies() or {}
+        local range = OPT.hybridRange or 2000
+        local candidates = {}
+        for _, e in ipairs(enemies) do
+            if e and e.pos and not hybridEnemyDying(e) then
+                local dist = (e.pos - hrp.Position).Magnitude
+                if dist <= range then
+                    e.dist = dist
+                    candidates[#candidates + 1] = e
+                end
+            end
+        end
+        table.sort(candidates, function(a, b) return a.dist < b.dist end)
 
-            -- Si el objetivo anterior ya no está, murió: evitar su spawn un rato
-            if lastHybridGuid then
-                local stillThere = false
-                for _, e in ipairs(enemies) do
-                    if e.guid == lastHybridGuid then stillThere = true break end
+        -- Si el objetivo anterior murió o salió del rango, evitar su spawn.
+        if lastHybridGuid then
+            local stillAlive = false
+            for _, e in ipairs(candidates) do
+                if e.guid == lastHybridGuid then
+                    stillAlive = true
+                    break
                 end
-                if not stillThere then hSkip[lastHybridGuid] = tick() end
+            end
+            if not stillAlive then
+                hSkip[lastHybridGuid] = tick()
+                lastHybridGuid = nil
+                hybridLastHp = nil
+            end
+        end
+
+        -- Mantener el objetivo mientras siga vivo; no cambiar solo por distancia.
+        local target = nil
+        for _, e in ipairs(candidates) do
+            if e.guid == lastHybridGuid then
+                target = e
+                break
+            end
+        end
+
+        if target then
+            local hp = tonumber(target.hp)
+            if hp then
+                if hybridLastHp and hp < hybridLastHp then
+                    hybridLastProgressAt = tick()
+                end
+                hybridLastHp = hp
+            else
+                hybridLastHp = nil
+                hybridLastProgressAt = tick()
             end
 
-            local maxTargets = OPT.hybridMulti and 3 or 1
-            local fallback = {}
-            for _, e in ipairs(enemies) do
-                local hp = tonumber(e.hp)
-                -- Detectar muerte directo en el modelo aunque hp siga > 0
-                local dying = false
-                local m = e.model
-                if m then
-                    if m:GetAttribute("Died") == true then dying = true end
-                    local hum = m:FindFirstChildWhichIsA("Humanoid")
-                    if hum and hum.Health <= 0 then dying = true end
-                    if not dying and m:FindFirstChild("DeathM1", true) then dying = true end
-                end
-                -- Saltar los que ya murieron aunque el servidor no lo actualizó
-                if not dying and ((not hp) or hp > 0) then
-                    fallback[#fallback + 1] = e
-                    local sk = hSkip[e.guid]
-                    local skipped = sk and (tick() - sk) < 12
-                    if not skipped and #targets < maxTargets then
-                        targets[#targets + 1] = e
-                    end
+            -- Si no baja de vida durante 4 s, pasar al siguiente.
+            if tick() - hybridLastProgressAt > 4 then
+                hSkip[target.guid] = tick()
+                lastHybridGuid = nil
+                hybridLastHp = nil
+                target = nil
+            end
+        end
+
+        if not target then
+            for _, e in ipairs(candidates) do
+                local skippedAt = hSkip[e.guid]
+                local skipped = skippedAt and (tick() - skippedAt) < 12
+                if not skipped then
+                    target = e
+                    break
                 end
             end
-            -- Si todo está evitado, usar los más cercanos igual
-            if #targets == 0 then
-                for i = 1, math.min(maxTargets, #fallback) do targets[i] = fallback[i] end
+            if not target and #candidates > 0 then
+                target = candidates[1]
             end
-        end)
-        local target = targets[1]
-        if not target then return end
+        end
+
+        if not target then
+            lastHybridGuid = nil
+            hybridLastHp = nil
+            return
+        end
 
         local guid = target.guid
         local pos = target.pos
-
-        -- Al cambiar de NPC: limpiar estado de heroes para que suelten al muerto
-        if lastHybridGuid ~= guid then
+        local targetChanged = lastHybridGuid ~= guid
+        if targetChanged then
+            if lastHybridGuid then hSkip[lastHybridGuid] = tick() end
             lastHybridGuid = guid
+            hybridLastHp = tonumber(target.hp)
+            hybridLastProgressAt = tick()
             pcall(function() OPT.sb.clearHeroFlags() end)
             pcall(function() OPT.sb._lastClickGuid = nil end)
         end
 
         clickCount = clickCount + 1
 
-        -- 1) Ataque estilo Skill Bug (sombras + skills + ult)
+        -- Un solo camino de ataque para el objetivo principal.
+        -- forceRestart solo al cambiar de NPC, no en cada tick.
         pcall(function()
-            OPT.sb.stepTarget(target, true, guid, hrp, true)
+            OPT.sb.stepTarget(target, true, guid, hrp, targetChanged)
         end)
 
-        -- 2) Ataque estilo farmeo (paquete directo + botón de arma)
-        pcall(function()
-            if Remotes and Remotes.PlayerClickAttack then
-                Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = guid, autoClickEnemyGUID = guid })
-            end
-        end)
-        -- Señal de auto-click skill que usa el propio juego
-        pcall(function()
-            if Remotes and Remotes.PlayerClickAttackSkill then
-                Remotes.PlayerClickAttackSkill:FireServer({ autoClickEnemyGUID = guid })
-            end
-        end)
-        pcall(function()
-            local mainPanel = UIManager and UIManager.panelDict and UIManager.panelDict[UIManager.UIPanelName.MainPanel]
-            if mainPanel then
-                if mainPanel.weaponSkillBtn and mainPanel.weaponSkillBtn.Visible then
-                    mainPanel.isCanClickWeaponSkillBtn = true
-                    if mainPanel.weaponSkillTimer then mainPanel.weaponSkillTimer = 0 end
-                    mainPanel:OnWeaponSkillBtnClick()
-                else
-                    mainPanel.isCanClick = true
-                    mainPanel:OnPlayerAttackBtnClick()
+        -- El despliegue completo es pesado: solo al cambiar o cada segundo.
+        if targetChanged or tick() >= hybridDeployAt then
+            pcall(function()
+                if pos then deployHeroesToTarget(pos, guid) end
+            end)
+            hybridDeployAt = tick() + 1
+        end
+
+        -- En multi objetivo, los otros dos reciben ataque y auto-click skill.
+        if OPT.hybridMulti and tick() >= hybridMultiAt then
+            hybridMultiAt = tick() + 0.5
+            local extra = 0
+            for _, e in ipairs(candidates) do
+                if e.guid ~= guid then
+                    extra = extra + 1
+                    pcall(function()
+                        if Remotes and Remotes.PlayerClickAttack then
+                            Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = e.guid, autoClickEnemyGUID = e.guid })
+                        end
+                        if Remotes and Remotes.PlayerClickAttackSkill then
+                            Remotes.PlayerClickAttackSkill:FireServer({ autoClickEnemyGUID = e.guid })
+                        end
+                    end)
+                    if extra >= 2 then break end
                 end
-            end
-        end)
-
-        -- 3) Desplegar pets en el objetivo
-        pcall(function()
-            if pos then deployHeroesToTarget(pos, guid) end
-        end)
-
-        -- 4) Multi objetivo: las pets van al principal, el jugador golpea a los demás
-        if OPT.hybridMulti then
-            for i = 2, #targets do
-                local ex = targets[i]
-                pcall(function()
-                    if Remotes and Remotes.PlayerClickAttack then
-                        Remotes.PlayerClickAttack:FireServer({ attackEnemyGUID = ex.guid, autoClickEnemyGUID = ex.guid })
-                    end
-                end)
             end
         end
 
-        if FarmStatusLabel then
-            local extra = (OPT.hybridMulti and #targets > 1) and (" x" .. #targets) or ""
-            FarmStatusLabel.Text = string.format("Híbrido: %s (HP: %s)%s [#%d]", tostring(target.name), tostring(target.hp or "--"), extra, clickCount)
+        if FarmStatusLabel and (targetChanged or tick() >= hybridStatusAt) then
+            hybridStatusAt = tick() + 0.25
+            local extra = (OPT.hybridMulti and #candidates > 1) and " x3" or ""
+            FarmStatusLabel.Text = string.format(
+                "Híbrido: %s (HP: %s)%s [#%d]",
+                tostring(target.name), tostring(target.hp or "--"), extra, clickCount
+            )
         end
     end
 
-    btn.MouseButton1Click:Connect(function()
-        hybridOn = not hybridOn
-        OPT.hybridFarm = hybridOn
-        if hybridOn then
-            -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques
-            pcall(function() OPT.sb.stopOtherLoops() end)
-            if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
-            btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
-            btn.Text = "[H] AUTO HÍBRIDO: ON"
-            btn.TextColor3 = Color3.fromRGB(150, 255, 170)
-            task.spawn(function()
-                while hybridOn and ScreenGui and ScreenGui.Parent do
-                    pcall(hybridTick)
-                    task.wait(speeds[OPT.hybridSpeedIndex].delay)
-                end
-            end)
-        else
-            btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-            btn.Text = "[H] AUTO HÍBRIDO: OFF"
-            btn.TextColor3 = Color3.fromRGB(180, 180, 180)
-            if FarmStatusLabel then FarmStatusLabel.Text = "Estado: Híbrido detenido" end
+    local function stopHybrid()
+        hybridOn = false
+        hybridGen = hybridGen + 1
+        OPT.hybridFarm = false
+        if BattleService and hybridAutoFindSaved ~= nil then
+            BattleService.isAutoFindEnemy = hybridAutoFindSaved
+            hybridAutoFindSaved = nil
         end
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+        btn.Text = "[H] AUTO HÍBRIDO: OFF"
+        btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+        if FarmStatusLabel then FarmStatusLabel.Text = "Estado: Híbrido detenido" end
+    end
+    OPT.stopHybrid = stopHybrid
+
+    btn.MouseButton1Click:Connect(function()
+        if hybridOn then
+            stopHybrid()
+            return
+        end
+
+        hybridGen = hybridGen + 1
+        local myGen = hybridGen
+        hybridOn = true
+        OPT.hybridFarm = true
+
+        -- Desactivar el auto-target del juego mientras el híbrido controla el objetivo.
+        if BattleService then
+            hybridAutoFindSaved = BattleService.isAutoFindEnemy
+            BattleService.isAutoFindEnemy = false
+        end
+
+        -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques.
+        pcall(function() OPT.sb.stopOtherLoops() end)
+        if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
+
+        btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
+        btn.Text = "[H] AUTO HÍBRIDO: ON"
+        btn.TextColor3 = Color3.fromRGB(150, 255, 170)
+        task.spawn(function()
+            while hybridOn and myGen == hybridGen and ScreenGui and ScreenGui.Parent do
+                pcall(hybridTick)
+                task.wait(speeds[OPT.hybridSpeedIndex].delay)
+            end
+            if myGen == hybridGen then stopHybrid() end
+        end)
     end)
 end)
 
@@ -11043,6 +11126,7 @@ local okUI, errUI = pcall(function()
     local collapsedWidth, collapsedHeight = 180, 30
 
     local function setWindow()
+        OPT.guiLastPosition = nil
         MainFrame.Size = UDim2.new(0, fullWidth, 0, fullHeight)
         MainFrame.Position = UDim2.new(0.5, -fullWidth / 2, 0.5, -fullHeight / 2)
         MainFrame.BackgroundColor3 = theme.window
@@ -11217,6 +11301,7 @@ local okUI, errUI = pcall(function()
     local function applyMinimized(collapsed)
         OPT.isMinimized = collapsed == true
         if collapsed then
+            OPT.guiLastPosition = MainFrame.Position
             TabBar.Visible = false
             for _, p in ipairs(allPages) do p.Visible = false end
             hideModals()
@@ -11226,8 +11311,13 @@ local okUI, errUI = pcall(function()
                 OPT.MinimizeBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 78)
             end
         else
+            MainFrame.Visible = true
             MainFrame.Size = UDim2.new(0, fullWidth, 0, fullHeight)
-            MainFrame.Position = UDim2.new(0.5, -fullWidth / 2, 0.5, -fullHeight / 2)
+            if OPT.guiLastPosition then
+                MainFrame.Position = OPT.guiLastPosition
+            else
+                MainFrame.Position = UDim2.new(0.5, -fullWidth / 2, 0.5, -fullHeight / 2)
+            end
             TabBar.Visible = true
             if OPT.MinimizeBtn then
                 OPT.MinimizeBtn.Text = "—"
@@ -11237,6 +11327,36 @@ local okUI, errUI = pcall(function()
         end
     end
     OPT.setMinimized = applyMinimized
+
+    -- Botón flotante para abrir/cerrar el HUB sin usar el menú superior.
+    local toggleBtn = Instance.new("TextButton", ScreenGui)
+    toggleBtn.Name = "ENKY_Toggle"
+    toggleBtn.Size = UDim2.new(0, 64, 0, 28)
+    toggleBtn.Position = UDim2.new(0, 12, 0, 12)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+    toggleBtn.Text = "ENKY"
+    toggleBtn.TextColor3 = theme.cyan
+    toggleBtn.Font = Enum.Font.GothamBold
+    toggleBtn.TextSize = 10
+    toggleBtn.ZIndex = 1000
+    toggleBtn.Active = true
+    Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 6)
+    local toggleStroke = Instance.new("UIStroke", toggleBtn)
+    toggleStroke.Color = theme.cyan
+    toggleStroke.Thickness = 1
+    toggleStroke.Transparency = 0.35
+    toggleBtn.MouseButton1Click:Connect(function()
+        if MainFrame.Visible then
+            OPT.guiLastPosition = MainFrame.Position
+            MainFrame.Visible = false
+        else
+            MainFrame.Visible = true
+            if OPT.guiLastPosition then
+                MainFrame.Position = OPT.guiLastPosition
+            end
+            applyMinimized(false)
+        end
+    end)
 
     if OPT.MinimizeBtn then
         -- Dejar una única conexión de minimizar; las anteriores se desconectan.
