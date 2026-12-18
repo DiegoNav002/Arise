@@ -11055,6 +11055,10 @@ pcall(function()
         end
 
         -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques.
+        -- Limpiar también el vínculo de raid para que no lo reactive después.
+        OPT.sb.raidLinked = false
+        OPT.sb.pendingRaidStart = false
+        OPT.sb.notInRaidSince = nil
         pcall(function() OPT.sb.stopOtherLoops() end)
         if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
 
@@ -11302,6 +11306,7 @@ local okUI, errUI = pcall(function()
         OPT.isMinimized = collapsed == true
         if collapsed then
             OPT.guiLastPosition = MainFrame.Position
+            MainFrame.Visible = true
             TabBar.Visible = false
             for _, p in ipairs(allPages) do p.Visible = false end
             hideModals()
@@ -11345,9 +11350,54 @@ local okUI, errUI = pcall(function()
     toggleStroke.Color = theme.cyan
     toggleStroke.Thickness = 1
     toggleStroke.Transparency = 0.35
+
+    -- Arrastrar el botón ENKY sin activar el toggle al soltar.
+    local toggleDragging = false
+    local toggleDragStart = nil
+    local toggleStartPos = nil
+    local suppressToggleUntil = 0
+    toggleBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            toggleDragging = true
+            toggleDragStart = input.Position
+            toggleStartPos = toggleBtn.Position
+        end
+    end)
+    local toggleMoveConn = UserInputService.InputChanged:Connect(function(input)
+        if not toggleDragging or not toggleDragStart or not toggleStartPos then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement
+            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local delta = input.Position - toggleDragStart
+        if delta.Magnitude > 2 then
+            suppressToggleUntil = tick() + 0.2
+            toggleBtn.Position = UDim2.new(
+                toggleStartPos.X.Scale, toggleStartPos.X.Offset + delta.X,
+                toggleStartPos.Y.Scale, toggleStartPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+    local function endToggleDrag(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            toggleDragging = false
+            suppressToggleUntil = tick() + 0.2
+        end
+    end
+    local toggleEndConn = UserInputService.InputEnded:Connect(endToggleDrag)
+    local toggleTouchConn = UserInputService.TouchEnded:Connect(function() toggleDragging = false end)
+    ScreenGui.Destroying:Connect(function()
+        pcall(function() toggleMoveConn:Disconnect() end)
+        pcall(function() toggleEndConn:Disconnect() end)
+        pcall(function() toggleTouchConn:Disconnect() end)
+    end)
+
     toggleBtn.MouseButton1Click:Connect(function()
+        if tick() < suppressToggleUntil then return end
         if MainFrame.Visible then
             OPT.guiLastPosition = MainFrame.Position
+            OPT.isMinimized = true
+            if OPT.MinimizeBtn then OPT.MinimizeBtn.Text = "+" end
             MainFrame.Visible = false
         else
             MainFrame.Visible = true
