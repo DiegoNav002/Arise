@@ -2708,7 +2708,7 @@ pcall(function()
     for _, root in ipairs({ plrGui, game:GetService("CoreGui") }) do
         if root then
             for _, g in ipairs(root:GetChildren()) do
-                if g:IsA("ScreenGui") and g.Name == "AriseCompleteHubGUI" then
+                if g:IsA("ScreenGui") and (g.Name == "AriseCompleteHubGUI" or g.Name == "ENKY_ToggleGui") then
                     g:Destroy()
                 end
             end
@@ -11145,6 +11145,7 @@ local okUI, errUI = pcall(function()
         grad.Rotation = 35
 
         Header.BackgroundColor3 = Color3.fromRGB(9, 13, 24)
+        Header.Visible = false
         corner(Header, 6)
         Title.Text = "ENKY HUB"
         Title.TextColor3 = theme.text
@@ -11169,8 +11170,8 @@ local okUI, errUI = pcall(function()
             end
         end
 
-        TabBar.Size = UDim2.new(0, 140, 1, -28)
-        TabBar.Position = UDim2.new(0, 0, 0, 28)
+        TabBar.Size = UDim2.new(0, 140, 1, 0)
+        TabBar.Position = UDim2.new(0, 0, 0, 0)
         TabBar.BackgroundColor3 = theme.sidebar
         TabBar.BackgroundTransparency = 0
         corner(TabBar, 6)
@@ -11195,8 +11196,8 @@ local okUI, errUI = pcall(function()
         bar.ZIndex = 10
 
         for _, p in ipairs(allPages) do
-            p.Position = UDim2.new(0, 148, 0, 34)
-            p.Size = UDim2.new(1, -156, 1, -40)
+            p.Position = UDim2.new(0, 148, 0, 6)
+            p.Size = UDim2.new(1, -156, 1, -12)
             p.BackgroundColor3 = theme.page
             p.BackgroundTransparency = 0
             corner(p, 6)
@@ -11306,7 +11307,7 @@ local okUI, errUI = pcall(function()
         OPT.isMinimized = collapsed == true
         if collapsed then
             OPT.guiLastPosition = MainFrame.Position
-            MainFrame.Visible = true
+            MainFrame.Visible = false
             TabBar.Visible = false
             for _, p in ipairs(allPages) do p.Visible = false end
             hideModals()
@@ -11333,8 +11334,16 @@ local okUI, errUI = pcall(function()
     end
     OPT.setMinimized = applyMinimized
 
-    -- Botón flotante para abrir/cerrar el HUB sin usar el menú superior.
-    local toggleBtn = Instance.new("TextButton", ScreenGui)
+    -- Botón flotante independiente: nunca se oculta con el HUB principal.
+    local toggleParent = targetParent or game:GetService("CoreGui")
+    local toggleGui = Instance.new("ScreenGui")
+    toggleGui.Name = "ENKY_ToggleGui"
+    toggleGui.ResetOnSpawn = false
+    toggleGui.DisplayOrder = 1000000
+    toggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    toggleGui.Parent = toggleParent
+
+    local toggleBtn = Instance.new("TextButton", toggleGui)
     toggleBtn.Name = "ENKY_Toggle"
     toggleBtn.Size = UDim2.new(0, 64, 0, 28)
     toggleBtn.Position = UDim2.new(0, 12, 0, 12)
@@ -11386,11 +11395,16 @@ local okUI, errUI = pcall(function()
     end
     local toggleEndConn = UserInputService.InputEnded:Connect(endToggleDrag)
     local toggleTouchConn = UserInputService.TouchEnded:Connect(function() toggleDragging = false end)
-    ScreenGui.Destroying:Connect(function()
+    local function cleanupToggleInputs()
         pcall(function() toggleMoveConn:Disconnect() end)
         pcall(function() toggleEndConn:Disconnect() end)
         pcall(function() toggleTouchConn:Disconnect() end)
+    end
+    ScreenGui.Destroying:Connect(function()
+        cleanupToggleInputs()
+        pcall(function() toggleGui:Destroy() end)
     end)
+    toggleGui.Destroying:Connect(cleanupToggleInputs)
 
     toggleBtn.MouseButton1Click:Connect(function()
         if tick() < suppressToggleUntil then return end
