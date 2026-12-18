@@ -4087,7 +4087,15 @@ function OPT.setMinimized(collapsed)
 end
 
 if OPT.MinimizeBtn then
-    OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+    -- Registrar conexiones para poder dejar una sola gestion de minimizar.
+    OPT.minimizeConnections = {}
+    OPT.onMinimize = function(fn)
+        local conn = OPT.MinimizeBtn.MouseButton1Click:Connect(fn)
+        table.insert(OPT.minimizeConnections, conn)
+        return conn
+    end
+
+    OPT.onMinimize(function()
         OPT.setMinimized(not OPT.isMinimized)
     end)
 end
@@ -8582,110 +8590,6 @@ end
 
 
 
--- ====================================================================
--- ENKY HUB: diseno tipo Kuiki GUI (mismo script, solo apariencia)
--- ====================================================================
-local okStyle, errStyle = pcall(function()
-    local bg      = Color3.fromRGB(28, 28, 30)
-    local bg2     = Color3.fromRGB(34, 34, 37)
-    local row     = Color3.fromRGB(44, 44, 48)
-    local active  = Color3.fromRGB(90, 90, 96)
-    local white   = Color3.fromRGB(240, 240, 245)
-    local gray    = Color3.fromRGB(165, 165, 175)
-
-    local function corner(obj, r)
-        if not obj:FindFirstChildOfClass("UICorner") then
-            local c = Instance.new("UICorner", obj)
-            c.CornerRadius = UDim.new(0, r or 5)
-        end
-    end
-
-    -- Ventana
-    MainFrame.Size = UDim2.new(0, 540, 0, 380)
-    MainFrame.Position = UDim2.new(0.5, -270, 0.5, -190)
-    MainFrame.BackgroundColor3 = bg
-    corner(MainFrame, 6)
-
-    -- Cabecera
-    Header.BackgroundColor3 = bg2
-    Header.Size = UDim2.new(1, 0, 0, 28)
-    Title.Text = "ENKY HUB"
-    Title.TextColor3 = white
-    Title.Font = Enum.Font.GothamBold
-    Title.TextSize = 12
-    Title.Size = UDim2.new(1, -70, 1, 0)
-    Title.Position = UDim2.new(0, 14, 0, 0)
-
-    for _, child in ipairs(Header:GetChildren()) do
-        if child:IsA("TextButton") then
-            child.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
-            child.TextColor3 = gray
-            child.Font = Enum.Font.GothamBold
-            child.TextSize = 10
-            corner(child, 4)
-        end
-    end
-
-    -- Menu lateral
-    TabBar.Size = UDim2.new(0, 140, 1, -28)
-    TabBar.Position = UDim2.new(0, 0, 0, 28)
-    TabBar.BackgroundColor3 = Color3.fromRGB(24, 24, 26)
-    TabBar.BackgroundTransparency = 0
-
-    local navs = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
-    local labels = { "[R]  Incursión", "[F]  Granja", "[T]  Tirada", "[S]  Ajustes", "[I]  Info" }
-    for i, b in ipairs(navs) do
-        b.Size = UDim2.new(1, -12, 0, 34)
-        b.Position = UDim2.new(0, 6, 0, 10 + (i - 1) * 42)
-        b.BackgroundColor3 = (i == 1) and active or Color3.fromRGB(30, 30, 34)
-        b.Text = labels[i]
-        b.TextColor3 = (i == 1) and white or gray
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 10
-        b.TextXAlignment = Enum.TextXAlignment.Left
-        corner(b, 6)
-    end
-
-    -- Paginas
-    for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do
-        p.Position = UDim2.new(0, 148, 0, 34)
-        p.Size = UDim2.new(1, -156, 1, -40)
-        p.BackgroundColor3 = Color3.fromRGB(32, 32, 35)
-        p.BackgroundTransparency = 0
-        corner(p, 6)
-        if p:IsA("ScrollingFrame") then
-            p.ScrollBarThickness = 5
-            p.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 86)
-        end
-    end
-
-    -- Botonestipo fila
-    for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do
-        for _, obj in ipairs(p:GetDescendants()) do
-            if obj:IsA("TextButton") then
-                if not obj:FindFirstChildOfClass("UICorner") then corner(obj, 5) end
-                obj.Font = Enum.Font.GothamBold
-                if obj.TextSize > 10 then obj.TextSize = 10 end
-            elseif obj:IsA("TextLabel") then
-                obj.TextColor3 = (obj.TextColor3.R > 0.7 and obj.TextColor3.G > 0.7) and white or gray
-            end
-        end
-    end
-end)
-if not okStyle then
-    pcall(function()
-        local eg = Instance.new("ScreenGui", game:GetService("CoreGui"))
-        local lb = Instance.new("TextLabel", eg)
-        lb.Size = UDim2.new(1, 0, 0, 70)
-        lb.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
-        lb.TextColor3 = Color3.new(1, 1, 1)
-        lb.TextSize = 12
-        lb.TextWrapped = true
-        lb.Text = "ENKY STYLE ERROR: " .. tostring(errStyle)
-    end)
-end
-
-
 -- ENKY: tamano compacto y restauracion correcta tras minimizar
 pcall(function()
     local W, H = 460, 330
@@ -8877,7 +8781,7 @@ pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if OPT.MinimizeBtn.Text == "+" then
                     pcall(restore)
@@ -8943,138 +8847,6 @@ pcall(function()
 end)
 
 
---[[ ==========================================================
-     POCIONES VIEJAS DESACTIVADAS (bloque reemplazado al final)
-     ==========================================================
--- [P] ENKY: apartado de pociones (PotionMerge, 5 materiales = 1 pucion)
-pcall(function()
-    local neon  = Color3.fromRGB(0, 229, 255)
-    local cardC = Color3.fromRGB(16, 26, 46)
-    local white = Color3.new(1, 1, 1)
-    local function mk(parent, class, props)
-        local o = Instance.new(class, parent)
-        for k, v in pairs(props) do o[k] = v end
-        return o
-    end
-
-    local page = mk(MainFrame, "Frame", {
-        Name = "ENKY_PotionsPage", Size = UDim2.new(1, -156, 1, -40),
-        Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
-        BorderSizePixel = 0, Visible = false, ZIndex = 5
-    })
-    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110), Thickness = 1, Transparency = 0.65 })
-
-    mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
-        BackgroundTransparency = 1, Text = "[P] POCIONES", TextColor3 = neon,
-        Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
-    })
-    mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
-        BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
-        TextColor3 = Color3.fromRGB(150, 170, 195), Font = Enum.Font.Gotham,
-        TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left
-    })
-
-    local timesList = { 1, 2, 5, 10 }
-    local ti = 1
-    local timesBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0, 100, 0, 22), Position = UDim2.new(1, -110, 0, 8),
-        BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Veces: 1 ▾",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 8
-    })
-    mk(timesBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-    timesBtn.MouseButton1Click:Connect(function()
-        ti = (ti % #timesList) + 1
-        timesBtn.Text = "Veces: " .. timesList[ti] .. " ▾"
-    end)
-
-    local pots = {
-        { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
-        { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
-        { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
-        { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
-        { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
-        { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
-    }
-    local unpackFn = unpack or table.unpack
-    for i, p in ipairs(pots) do
-        local col = (i - 1) % 2
-        local row = math.floor((i - 1) / 2)
-        local b = mk(page, "TextButton", {
-            Size = UDim2.new(0.47, -4, 0, 56),
-            Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
-            BackgroundColor3 = p[3], Text = "[P]\n" .. p[2],
-            TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9,
-            TextWrapped = true
-        })
-        mk(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
-        b.MouseButton1Click:Connect(function()
-            local n = timesList[ti]
-            task.spawn(function()
-                for k = 1, n do
-                    pcall(function()
-                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = p[1], count = 5 } }))
-                    end)
-                    if k < n then task.wait(0.12) end
-                end
-            end)
-            b.Text = "[OK] x" .. n .. "\n" .. p[2]
-            task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. p[2] end end)
-        end)
-    end
-
-    -- Acomodar los 6 botones del menu lateral para que el de pociones
-    -- nunca quede fuera del area visible (funciona con cualquier tamano).
-    local baseNavs = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
-    local function navPos(i) return UDim2.new(0, 6, 0, 8 + (i - 1) * 34) end
-    for i, b in ipairs(baseNavs) do
-        b.Size = UDim2.new(1, -12, 0, 30)
-        b.Position = navPos(i)
-    end
-
-    local bar = TabBar:FindFirstChild("ENKYActiveBar")
-    local function moveBar(i)
-        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + (i - 1) * 34) end
-    end
-    for i, b in ipairs(baseNavs) do
-        b.MouseButton1Click:Connect(function()
-            moveBar(i)
-            page.Visible = false
-        end)
-    end
-
-    local navBtn = mk(TabBar, "TextButton", {
-        Name = "ENKY_PotionsNav",
-        Size = UDim2.new(1, -12, 0, 30), Position = navPos(6),
-        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[P] Pociones",
-        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10,
-        ZIndex = 6
-    })
-    mk(navBtn, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local oldPages = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
-    navBtn.MouseButton1Click:Connect(function()
-        for _, p in ipairs(oldPages) do p.Visible = false end
-        page.Visible = true
-        OPT.currentTab = 6
-        moveBar(6)
-    end)
-
-    -- Que se minimice y restaure como las demas pestañas
-    if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
-            task.defer(function()
-                if MainFrame.Size.Y.Offset <= 30 then
-                    page.Visible = false
-                elseif OPT.currentTab == 6 then
-                    page.Visible = true
-                end
-            end)
-        end)
-    end
-end)
-========================================================== ]]
 
 
 -- ENKY: boton de NoClip
@@ -9145,170 +8917,6 @@ pcall(function()
 end)
 
 
---[[ ==========================================================
-     BLOQUE DE POCIONES ANTERIOR DESACTIVADO (reemplazado al final)
-     ==========================================================
--- ============================================================
--- ENKY: bloque FINAL de pociones (independiente, con diagnostico)
--- ============================================================
-local okPots, errPots = pcall(function()
-    local function mk2(parent, class, props)
-        local o = Instance.new(class, parent)
-        for k, v in pairs(props) do o[k] = v end
-        return o
-    end
-
-    local function showError(msg)
-        pcall(function()
-            local lb = TabBar:FindFirstChild("ENKY_PotionsError")
-                or mk2(TabBar, "TextLabel", {
-                    Name = "ENKY_PotionsError",
-                    Size = UDim2.new(1, -12, 0, 60),
-                    Position = UDim2.new(0, 6, 1, -64),
-                    BackgroundColor3 = Color3.fromRGB(70, 10, 10),
-                    TextColor3 = Color3.new(1, 1, 1),
-                    Font = Enum.Font.Gotham, TextSize = 8, TextWrapped = true, ZIndex = 20
-                })
-            lb.Text = "P ERROR: " .. tostring(msg)
-        end)
-    end
-
-    -- Reacomodar los 6 botones del menu por si otro bloque los movio
-    local base = { TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }
-    for i, b in ipairs(base) do
-        b.Size = UDim2.new(1, -12, 0, 30)
-        b.Position = UDim2.new(0, 6, 0, 8 + (i - 1) * 34)
-    end
-
-    local nav = TabBar:FindFirstChild("ENKY_PotionsNav")
-    if not nav then
-        nav = mk2(TabBar, "TextButton", {
-            Name = "ENKY_PotionsNav",
-            Size = UDim2.new(1, -12, 0, 30),
-            Position = UDim2.new(0, 6, 0, 8 + #base * 34),
-            BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[P] Pociones",
-            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
-        })
-        mk2(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    end
-    nav.Visible = true
-    nav.ZIndex = 6
-
-    local page = MainFrame:FindFirstChild("ENKY_PotionsPage")
-    if not page then
-        page = mk2(MainFrame, "Frame", {
-            Name = "ENKY_PotionsPage", Size = UDim2.new(1, -156, 1, -40),
-            Position = UDim2.new(0, 148, 0, 34), BackgroundColor3 = Color3.fromRGB(11, 17, 30),
-            BorderSizePixel = 0, Visible = false, ZIndex = 5
-        })
-        mk2(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-        local st0 = mk2(page, "UIStroke", { Color =Color3.fromRGB(30, 70, 110) })
-        st0.Thickness = 1
-        st0.Transparency = 0.65
-        mk2(page, "TextLabel", {
-            Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 8),
-            BackgroundTransparency = 1, Text = "[P] POCIONES",
-            TextColor3 = Color3.fromRGB(0, 229, 255), Font = Enum.Font.GothamBold,
-            TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left
-        })
-        mk2(page, "TextLabel", {
-            Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 30),
-            BackgroundTransparency = 1, Text = "5 materiales = 1 pocion al 100%",
-            TextColor3 = Color3.fromRGB(150, 170, 195), Font = Enum.Font.Gotham,
-            TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left
-        })
-
-        local timesList = { 1, 2, 5, 10 }
-        local ti = 1
-        local timesBtn = mk2(page, "TextButton", {
-            Size = UDim2.new(0, 100, 0, 22), Position = UDim2.new(1, -110, 0, 8),
-            BackgroundColor3 = Color3.fromRGB(20, 50, 100), Text = "Veces: 1 ▾",
-            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8
-        })
-        mk2(timesBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-        timesBtn.MouseButton1Click:Connect(function()
-            ti = (ti % #timesList) + 1
-            timesBtn.Text = "Veces: " .. timesList[ti] .. " ▾"
-        end)
-
-        local pots2 = {
-            { 10047, "Suerte V1", Color3.fromRGB(90, 50, 140) },
-            { 10048, "Dano V1", Color3.fromRGB(140, 45, 60) },
-            { 10049, "Oro V1", Color3.fromRGB(150, 110, 30) },
-            { 10050, "Suerte V2", Color3.fromRGB(110, 60, 170) },
-            { 10051, "Dano V2", Color3.fromRGB(165, 50, 65) },
-            { 10052, "Oro V2", Color3.fromRGB(170, 125, 35) }
-        }
-        local unpackFn = unpack or table.unpack
-        for i, pot in ipairs(pots2) do
-            local col = (i - 1) % 2
-            local row = math.floor((i - 1) / 2)
-            local b = mk2(page, "TextButton", {
-                Size = UDim2.new(0.47, -4, 0, 56),
-                Position = UDim2.new(0.02 + col * 0.5, 0, 0, 56 + row * 66),
-                BackgroundColor3 = pot[3], Text = "[P]\n" .. pot[2],
-                TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold,
-                TextSize = 9, TextWrapped = true
-            })
-            mk2(b, "UICorner", { CornerRadius = UDim.new(0, 8) })
-            b.MouseButton1Click:Connect(function()
-                local n = timesList[ti]
-                task.spawn(function()
-                    for k = 1, n do
-                        pcall(function()
-                            ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PotionMerge"):InvokeServer(unpackFn({ { id = pot[1], count = 5 } }))
-                        end)
-                        if k < n then task.wait(0.12) end
-                    end
-                end)
-                b.Text = "[OK] x" .. n .. "\n" .. pot[2]
-                task.spawn(function() task.wait(1.2); if b.Parent then b.Text = "[P]\n" .. pot[2] end end)
-            end)
-        end
-    end
-
-    -- ZIndex: los hijos deben quedar por encima del fondo, si no se ve todo negro
-    pcall(function()
-        page.ZIndex = 5
-        if not page:FindFirstChildOfClass("UIStroke") then
-            local st = Instance.new("UIStroke", page)
-            st.Color = Color3.fromRGB(30, 70, 110)
-            st.Thickness = 1
-            st.Transparency = 0.65
-        end
-        for _, o in ipairs(page:GetDescendants()) do
-            if o:IsA("GuiObject") then o.ZIndex = 6 end
-        end
-    end)
-
-    local oldPages2 = { PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }
-    nav.MouseButton1Click:Connect(function()
-        pcall(function()
-            for _, p in ipairs(oldPages2) do p.Visible = false end
-            page.Visible = true
-            OPT.currentTab = 6
-        end)
-    end)
-    for _, b in ipairs(base) do
-        b.MouseButton1Click:Connect(function() pcall(function() page.Visible = false end) end)
-    end
-end)
-if not okPots then
-    pcall(function()
-        local lb = Instance.new("TextLabel", TabBar)
-        lb.Name = "ENKY_PotionsError"
-        lb.Size = UDim2.new(1, -12, 0, 60)
-        lb.Position = UDim2.new(0, 6, 1, -64)
-        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
-        lb.TextColor3 = Color3.new(1, 1, 1)
-        lb.Font = Enum.Font.Gotham
-        lb.TextSize = 8
-        lb.TextWrapped = true
-        lb.Text = "P ERROR: " .. tostring(errPots)
-        lb.ZIndex = 20
-    end)
-end
-========================================================== ]]
 
 
 -- ============================================================
@@ -9535,7 +9143,7 @@ local okPF, errPF = pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if MainFrame.Size.Y.Offset <= 30 then
                     page.Visible = false
@@ -9595,276 +9203,6 @@ pcall(function()
 end)
 
 
---[[ ==========================================================
-     DETECTOR DESACTIVADO (reemplazado por la sección TP)
-     ==========================================================
--- ============================================================
--- ENKY · NUEVA SECCION: buscador de clases / remotos automatizables
--- ============================================================
-local okDet, errDet = pcall(function()
-    local function mk(parent, class, props)
-        local o = Instance.new(class, parent)
-        for k, v in pairs(props) do o[k] = v end
-        return o
-    end
-
-    local cyan  = Color3.fromRGB(0, 229, 255)
-    local white = Color3.new(1, 1, 1)
-    local muted = Color3.fromRGB(150, 170, 195)
-
-    -- 7° botón del menú lateral
-    local nav = mk(TabBar, "TextButton", {
-        Name = "ENKY_DetectorNav",
-        Size = UDim2.new(1, -12, 0, 30), Position = UDim2.new(0, 6, 0, 212),
-        BackgroundColor3 = Color3.fromRGB(20, 30, 50), Text = "[N] Nuevas clases",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(nav, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ns = mk(nav, "UIStroke", { Color = Color3.fromRGB(40, 90, 140) })
-    ns.Thickness = 1
-    ns.Transparency = 0.7
-
-    local page = mk(MainFrame, "ScrollingFrame", {
-        Name = "ENKY_DetectorPage",
-        Size = UDim2.new(1, -156, 1, -40), Position = UDim2.new(0, 148, 0, 34),
-        BackgroundColor3 = Color3.fromRGB(11, 17, 30), BorderSizePixel = 0,
-        Visible = false, ZIndex = 5, ScrollBarThickness = 4,
-        CanvasSize = UDim2.new(0, 0, 0, 300)
-    })
-    mk(page, "UICorner", { CornerRadius = UDim.new(0, 6) })
-    local ps = mk(page, "UIStroke", { Color = Color3.fromRGB(30, 70, 110) })
-    ps.Thickness = 1
-    ps.Transparency = 0.65
-
-    mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
-        BackgroundTransparency = 1, Text = "[N] DETECTOR DE CLASES / REMOTOS",
-        TextColor3 = cyan, Font = Enum.Font.GothamBold, TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
-    })
-    mk(page, "TextLabel", {
-        Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, 28),
-        BackgroundTransparency = 1, Text = "Escanea el juego y muestra qué se puede automatizar.",
-        TextColor3 = muted, Font = Enum.Font.Gotham, TextSize = 8,
-        TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6
-    })
-
-    local scanBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0, 10, 0, 46),
-        BackgroundColor3 = Color3.fromRGB(30, 80, 100), Text = "[?] Escanear juego",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(scanBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-    local copyBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 28), Position = UDim2.new(0.52, 0, 0, 46),
-        BackgroundColor3 = Color3.fromRGB(60, 40, 90), Text = "[=] Copiar informe",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(copyBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-
-    local out = mk(page, "TextLabel", {
-        Name = "ENKY_DetectorReport", Size = UDim2.new(1, -20, 0, 300),
-        Position = UDim2.new(0, 10, 0, 82), BackgroundColor3 = Color3.fromRGB(16, 26, 46),
-        BorderSizePixel = 0, Text = "Pulsa [?] Escanear juego.", TextColor3 = muted,
-        Font = Enum.Font.Gotham, TextSize = 8, TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6
-    })
-    mk(out, "UICorner", { CornerRadius = UDim.new(0, 5) })
-
-    local lastReport = ""
-
-    local function safe(fn, ...)
-        local ok, a = pcall(fn, ...)
-        if ok then return a end
-        return nil
-    end
-    local function pathOf(obj)
-        local parts = {}
-        while obj and obj ~= game do
-            parts[#parts + 1] = obj.Name
-            obj = obj.Parent
-        end
-        return table.concat(parts, ".")
-    end
-
-    scanBtn.MouseButton1Click:Connect(function()
-        out.Text = "Escaneando..."
-        task.spawn(function()
-            local lines = {}
-            local function add(s) lines[#lines + 1] = tostring(s) end
-
-            add("=== ENKY DETECTOR ===")
-            add("PlaceId: " .. tostring(game.PlaceId))
-            add("")
-
-            local remotes, folders, modules, values, tools = {}, {}, {}, {}, {}
-            local seen, nodeCount = {}, 0
-            local function scanObj(obj, depth)
-                if not obj or depth > 9 or nodeCount > 5000 or seen[obj] then return end
-                seen[obj] = true
-                local children = safe(function() return obj:GetChildren() end)
-                if not children then return end
-                for _, c in ipairs(children) do
-                    nodeCount = nodeCount + 1
-                    if nodeCount > 5000 then break end
-                    local cls, p = c.ClassName, pathOf(c)
-                    if cls == "RemoteEvent" or cls == "RemoteFunction" or cls == "UnreliableRemoteEvent" then
-                        remotes[#remotes + 1] = cls .. " | " .. p
-                    elseif cls == "ModuleScript" then
-                        modules[#modules + 1] = p
-                    elseif cls:find("Value$") then
-                        local v = safe(function() return c.Value end)
-                        values[#values + 1] = p .. " = " .. tostring(v)
-                    elseif cls == "Folder" then
-                        folders[#folders + 1] = p
-                        scanObj(c, depth + 1)
-                    elseif cls == "Tool" then
-                        tools[#tools + 1] = p
-                    else
-                        scanObj(c, depth + 1)
-                    end
-                end
-            end
-
-            -- Escanear varios servicios: en algunos juegos los remotes no están
-            -- solo en ReplicatedStorage (pueden estar en Workspace u otros).
-            for _, svc in ipairs({
-                "ReplicatedStorage", "ReplicatedFirst", "Workspace",
-                "Players", "StarterGui", "ServerStorage", "Lighting"
-            }) do
-                local s = safe(function() return game:GetService(svc) end)
-                if s then scanObj(s, 0) end
-            end
-
-            local RS = safe(function() return game:GetService("ReplicatedStorage") end)
-            if RS then
-                local rr = RS:FindFirstChild("Remotes")
-                add("Remotes root: " .. (rr and pathOf(rr) or "NO encontrado en ReplicatedStorage"))
-                local pm = rr and rr:FindFirstChild("PotionMerge")
-                add("PotionMerge: " .. (pm and (pm.ClassName .. " | " .. pathOf(pm)) or "NO encontrado"))
-                -- En algunos juegos GetChildren() del servicio no devuelve Remotes,
-                -- así que se recorre la carpeta obtenida con FindFirstChild.
-                if rr then
-                    folders[#folders + 1] = pathOf(rr)
-                    local function addRemoteTree(o, d)
-                        if not o or d > 6 then return end
-                        local kids = safe(function() return o:GetChildren() end)
-                        if not kids then return end
-                        for _, c in ipairs(kids) do
-                            local cls = c.ClassName
-                            if cls == "RemoteEvent" or cls == "RemoteFunction" or cls == "UnreliableRemoteEvent" then
-                                remotes[#remotes + 1] = cls .. " | " .. pathOf(c)
-                            else
-                                addRemoteTree(c, d + 1)
-                            end
-                        end
-                    end
-                    addRemoteTree(rr, 0)
-                end
-            end
-
-            add("--- REMOTOS (" .. #remotes .. ") ---")
-            for i = 1, math.min(#remotes, 250) do add("  " .. remotes[i]) end
-            if #remotes > 250 then add("  ... y " .. (#remotes - 250) .. " mas") end
-
-            local groups = {
-                { "POCIONES / CRAFT",   { "potion", "merge", "craft", "brew" } },
-                { "FARM / DROPS",       { "farm", "collect", "drop", "pickup", "loot" } },
-                { "ATAQUE / SKILL",     { "attack", "skill", "damage", "cast", "combat" } },
-                { "RECOMPENSAS",        { "daily", "reward", "claim", "spin", "chest", "gift" } },
-                { "PROGRESO",           { "level", "exp", "xp", "rank", "upgrade", "quest" } },
-                { "MONEDA",             { "gold", "coin", "cash", "money", "gem" } },
-                { "EQUIPAR / ITEMS",    { "equip", "inventory", "use", "weapon" } },
-                { "HALOS / CHESTS",     { "halo", "headdress", "chest", "draw" } },
-            }
-            local function matchAny(s, keys)
-                s = string.lower(s)
-                for _, k in ipairs(keys) do if s:find(k, 1, true) then return true end end
-                return false
-            end
-            add("")
-            add("=== AUTOMATIZABLES ===")
-            for _, g in ipairs(groups) do
-                local hits = {}
-                for _, r in ipairs(remotes) do if matchAny(r, g[2]) then hits[#hits + 1] = "REM " .. r end end
-                for _, f in ipairs(folders) do if matchAny(f, g[2]) then hits[#hits + 1] = "DIR " .. f end end
-                for _, m in ipairs(modules) do if matchAny(m, g[2]) then hits[#hits + 1] = "MOD " .. m end end
-                add("[" .. g[1] .. "] " .. #hits)
-                for i = 1, math.min(#hits, 20) do add("  " .. hits[i]) end
-            end
-
-            add("")
-            add("--- CLASES / CARPETAS (" .. #folders .. ") ---")
-            for i = 1, math.min(#folders, 80) do add("  " .. folders[i]) end
-            add("--- MODULES: " .. #modules .. " | VALUES: " .. #values .. " | TOOLS: " .. #tools .. " ---")
-            for i = 1, math.min(#values, 60) do add("  VAL " .. values[i]) end
-            add("=== FIN ===")
-
-            lastReport = table.concat(lines, "\n")
-            local reportH = math.max(300, #lines * 11 + 20)
-            out.Size = UDim2.new(1, -20, 0, reportH)
-            out.Text = lastReport
-            page.CanvasSize = UDim2.new(0, 0, 0, reportH + 90)
-        end)
-    end)
-
-    copyBtn.MouseButton1Click:Connect(function()
-        if lastReport == "" then
-            out.Text = "Primero pulsa [?] Escanear juego."
-            return
-        end
-        if setclipboard then
-            pcall(setclipboard, lastReport)
-            out.Text = "Informe copiado al portapapeles.\n\n" .. lastReport
-        else
-            out.Text = "setclipboard no disponible.\n\n" .. lastReport
-        end
-    end)
-
-    local function showThis()
-        for _, p in ipairs({ PageRaid, PageFarm, PageQuirk, PageSettings, PageInfo }) do p.Visible = false end
-        local pot = MainFrame:FindFirstChild("ENKY_PotionsPageFinal")
-        if pot then pot.Visible = false end
-        page.Visible = true
-        OPT.currentTab = 7
-        local bar = TabBar:FindFirstChild("ENKYActiveBar")
-        if bar then bar.Position = UDim2.new(0, 6, 0, 15 + 6 * 34) end
-    end
-    nav.MouseButton1Click:Connect(showThis)
-
-    for _, b in ipairs({ TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn }) do
-        b.MouseButton1Click:Connect(function() page.Visible = false end)
-    end
-    local potNav = TabBar:FindFirstChild("ENKY_PotionsNavFinal")
-    if potNav then potNav.MouseButton1Click:Connect(function() page.Visible = false end) end
-
-    if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
-            task.defer(function()
-                if MainFrame.Size.Y.Offset <= 30 then
-                    page.Visible = false
-                elseif OPT.currentTab == 7 then
-                    page.Visible = true
-                end
-            end)
-        end)
-    end
-end)
-if not okDet then
-    pcall(function()
-        local lb = Instance.new("TextLabel", TabBar)
-        lb.Size = UDim2.new(1, -12, 0, 40)
-        lb.Position = UDim2.new(0, 6, 1, -44)
-        lb.BackgroundColor3 = Color3.fromRGB(70, 10, 10)
-        lb.TextColor3 = Color3.new(1, 1, 1)
-        lb.Font = Enum.Font.Gotham
-        lb.TextSize = 8
-        lb.TextWrapped = true
-        lb.Text = "DET ERROR: " .. tostring(errDet)
-        lb.ZIndex = 20
-    end)
-end
-========================================================== ]]
 
 
 -- ============================================================
@@ -10120,7 +9458,7 @@ local okTP, errTP = pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if MainFrame.Size.Y.Offset <= 30 then
                     page.Visible = false
@@ -10287,31 +9625,6 @@ local okHalo, errHalo = pcall(function()
         end
     end)
 
-    local chestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0, 10, 0, 296),
-        BackgroundColor3 = Color3.fromRGB(90, 70, 40), Text = "[K] Key: 1 Bronze ▾",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(chestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-    local testChestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(0.48, -8, 0, 26), Position = UDim2.new(0.52, 0, 0, 296),
-        BackgroundColor3 = Color3.fromRGB(100, 60, 90), Text = "[?] Probar key",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(testChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-    local captureBtn = mk(page, "TextButton", {
-        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 356),
-        BackgroundColor3 = Color3.fromRGB(120, 50, 50), Text = "[!] Capturar llamada real",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(captureBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-    local autoChestBtn = mk(page, "TextButton", {
-        Size = UDim2.new(1, -20, 0, 26), Position = UDim2.new(0, 10, 0, 326),
-        BackgroundColor3 = Color3.fromRGB(40, 70, 110), Text = "[A] AUTO KEY→HALO: OFF",
-        TextColor3 = white, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
-    })
-    mk(autoChestBtn, "UICorner", { CornerRadius = UDim.new(0, 5) })
-
     local out = mk(page, "TextLabel", {
         Size = UDim2.new(1, -20, 0, 90), Position = UDim2.new(0, 10, 0, 386),
         BackgroundColor3 = Color3.fromRGB(16, 26, 46), Text = "",
@@ -10453,109 +9766,6 @@ local okHalo, errHalo = pcall(function()
         for n in tostring(str or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(n) end
         return ids
     end
-
-    -- Canje de chests (HaloType: 1 Bronze, 2 gold, 3 diamond, 4 Secret)
-    local exchangeRemote = remotes and remotes:FindFirstChild("RerollHalo")
-    local chestNames = { "Bronze", "gold", "diamond", "Secret" }
-    local chestType = 1
-    local autoChestOn = false
-
-    -- La máquina del juego llama a RerollHalo con un número (1..4)
-    local function doExchange()
-        if not exchangeRemote then return false, "RerollHalo no existe" end
-        local ok, res = pcall(function() return exchangeRemote:InvokeServer(chestType) end)
-        return ok, res
-    end
-
-    chestBtn.MouseButton1Click:Connect(function()
-        chestType = (chestType % 4) + 1
-        chestBtn.Text = "[K] Key: " .. chestType .. " " .. chestNames[chestType] .. " ▾"
-        status.Text = "Key seleccionada: " .. chestNames[chestType] .. ". Prueba la key."
-    end)
-
-    testChestBtn.MouseButton1Click:Connect(function()
-        if not exchangeRemote then
-            status.Text = "RerollHalo no existe."
-            return
-        end
-        local lines = {}
-        for ht = 1, 4 do
-            local ok, res = pcall(function() return exchangeRemote:InvokeServer(ht) end)
-            lines[#lines + 1] = ht .. ") " .. chestNames[ht] .. " -> " .. (ok and tostring(res) or ("ERR " .. tostring(res)))
-        end
-        out.Text = table.concat(lines, "\n")
-        out.Size = UDim2.new(1, -20, 0, math.max(90, #lines * 12 + 10))
-        page.CanvasSize = UDim2.new(0, 0, 0, 386 + out.Size.Y.Offset + 30)
-        status.Text = "Probado con RerollHalo. Probá AUTO KEY→HALO."
-    end)
-
-    autoChestBtn.MouseButton1Click:Connect(function()
-        autoChestOn = not autoChestOn
-        if autoChestOn then
-            autoChestBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-            autoChestBtn.Text = "[A] AUTO KEY→HALO: ON"
-            task.spawn(function()
-                while autoChestOn and page.Parent do
-                    local ok, res = doExchange()
-                    if ok then
-                        status.Text = "Key " .. chestNames[chestType] .. ": " .. tostring(res)
-                    else
-                        status.Text = tostring(res)
-                    end
-                    task.wait(3)
-                end
-            end)
-        else
-            autoChestBtn.BackgroundColor3 = Color3.fromRGB(40, 70, 110)
-            autoChestBtn.Text = "[A] AUTO KEY→HALO: OFF"
-            status.Text = "Auto canje detenido."
-        end
-    end)
-
-    -- Capturar la llamada real que hace el juego al usar la máquina
-    captureBtn.MouseButton1Click:Connect(function()
-        if not exchangeRemote then
-            status.Text = "ExchangeHaloDrawItem no existe."
-            return
-        end
-        local function ser(v, d)
-            d = d or 0
-            if d > 3 then return "..." end
-            if type(v) == "table" then
-                local p = {}
-                for k, val in pairs(v) do
-                    if #p < 20 then p[#p + 1] = tostring(k) .. "=" .. ser(val, d + 1) end
-                end
-                return "{" .. table.concat(p, ", ") .. "}"
-            end
-            return tostring(v)
-        end
-        local hookOld = nil
-        local ok = pcall(function()
-            local orig = exchangeRemote.InvokeServer
-            local hook
-            hook = function(self, ...)
-                local args = { ... }
-                local txt = "CAPTURADO: " .. ser(args)
-                out.Text = txt .. "\n" .. out.Text
-                out.Size = UDim2.new(1, -20, 0, math.max(90, #out.Text / 60 * 12 + 30))
-                page.CanvasSize = UDim2.new(0, 0, 0, 386 + out.Size.Y.Offset + 30)
-                if hookOld then return hookOld(self, ...) end
-                return orig(self, ...)
-            end
-            hookOld = orig
-            if hookfunction then
-                hookfunction(orig, hook)
-            else
-                exchangeRemote.InvokeServer = hook
-            end
-        end)
-        if ok then
-            status.Text = "Capturando. Usá la máquina de halos UNA vez."
-        else
-            status.Text = "No se pudo enganchar. Usá [?] Probar key."
-        end
-    end)
 
     -- El botón de dinero aplica el halo de una vez, aunque el auto esté apagado
     moneyBtn.MouseButton1Click:Connect(function()
@@ -10921,7 +10131,7 @@ local okHalo, errHalo = pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if MainFrame.Size.Y.Offset <= 30 then
                     page.Visible = false
@@ -10960,19 +10170,6 @@ local okRR, errRR = pcall(function()
     local cyan  = Color3.fromRGB(0, 229, 255)
     local white = Color3.new(1, 1, 1)
     local muted = Color3.fromRGB(150, 170, 195)
-
-    -- Sacar los botones viejos de key que estaban en Halos
-    local oldHalo = MainFrame:FindFirstChild("ENKY_HaloPage")
-    if oldHalo then
-        for _, o in ipairs(oldHalo:GetChildren()) do
-            if o:IsA("TextButton") then
-                local tx = o.Text:lower()
-                if tx:find("key:") or tx:find("probar key") or tx:find("auto key") then
-                    o:Destroy()
-                end
-            end
-        end
-    end
 
     -- Reacomodar los 9 botones del menú (espacio 32)
     local spacing = 32
@@ -11162,7 +10359,7 @@ local okRR, errRR = pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if MainFrame.Size.Y.Offset <= 30 then
                     page.Visible = false
@@ -11504,7 +10701,7 @@ local okOrn, errOrn = pcall(function()
     end
 
     if OPT.MinimizeBtn then
-        OPT.MinimizeBtn.MouseButton1Click:Connect(function()
+        OPT.onMinimize(function()
             task.defer(function()
                 if MainFrame.Size.Y.Offset <= 30 then
                     page.Visible = false
@@ -11793,105 +10990,268 @@ end)
 
 
 -- ============================================================
--- ENKY · restaurar la seccion correcta al des-minimizar
--- (el switchTab original solo conoce las 5 pestañas base)
+-- ENKY · configuración visual y navegación unificada
 -- ============================================================
-pcall(function()
-    if not OPT.MinimizeBtn then return end
-    OPT.MinimizeBtn.MouseButton1Click:Connect(function()
-        task.defer(function()
-            if MainFrame.Size.Y.Offset <= 30 then return end
-            local map = {
-                [6]  = MainFrame:FindFirstChild("ENKY_PotionsPageFinal"),
-                [8]  = MainFrame:FindFirstChild("ENKY_HaloPage"),
-                [9]  = MainFrame:FindFirstChild("ENKY_RerollPage"),
-                [10] = MainFrame:FindFirstChild("ENKY_OrnPage"),
-                [11] = MainFrame:FindFirstChild("ENKY_TpPage"),
-            }
-            local pg2 = map[OPT.currentTab]
-            if pg2 then pg2.Visible = true end
-        end)
-    end)
-end)
-
-
--- ============================================================
--- ENKY · unificar el menú lateral (mismo diseño para todos)
--- ============================================================
-pcall(function()
-    local navs = {
-        TabRaidBtn, TabFarmBtn, TabQuirkBtn, TabSettingBtn, TabInfoBtn,
-        TabBar:FindFirstChild("ENKY_PotionsNavFinal"),
-        TabBar:FindFirstChild("ENKY_TpNav"),
-        TabBar:FindFirstChild("ENKY_HaloNav"),
-        TabBar:FindFirstChild("ENKY_RerollNav"),
-        TabBar:FindFirstChild("ENKY_OrnNav"),
+local okUI, errUI = pcall(function()
+    local theme = {
+        window = Color3.fromRGB(10, 14, 24),
+        sidebar = Color3.fromRGB(8, 12, 22),
+        page = Color3.fromRGB(11, 17, 30),
+        nav = Color3.fromRGB(16, 24, 42),
+        navActive = Color3.fromRGB(50, 55, 75),
+        text = Color3.fromRGB(235, 245, 255),
+        muted = Color3.fromRGB(150, 170, 195),
+        cyan = Color3.fromRGB(0, 229, 255),
+        border = Color3.fromRGB(40, 90, 140),
     }
-    local spacing, startY = 28, 18
-    local bar = TabBar:FindFirstChild("ENKYActiveBar")
 
-    local activeBg   = Color3.fromRGB(50, 55, 75)
-    local inactiveBg = Color3.fromRGB(16, 24, 42)
-    local activeTxt  = Color3.fromRGB(255, 255, 255)
-    local inactiveTxt = Color3.fromRGB(150, 170, 195)
+    local function corner(obj, radius)
+        if obj and not obj:FindFirstChildOfClass("UICorner") then
+            local c = Instance.new("UICorner", obj)
+            c.CornerRadius = UDim.new(0, radius or 6)
+        end
+    end
 
-    local all = {}
-    for k = 1, #navs do
-        local b = navs[k]
+    local function stroke(obj, color, transparency)
+        if not obj then return end
+        local s = obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", obj)
+        s.Color = color
+        s.Thickness = 1
+        s.Transparency = transparency or 0.65
+    end
+
+    local pages = {
+        [1] = PageRaid,
+        [2] = PageFarm,
+        [3] = PageQuirk,
+        [4] = PageSettings,
+        [5] = PageInfo,
+        [6] = MainFrame:FindFirstChild("ENKY_PotionsPageFinal"),
+        [8] = MainFrame:FindFirstChild("ENKY_HaloPage"),
+        [9] = MainFrame:FindFirstChild("ENKY_RerollPage"),
+        [10] = MainFrame:FindFirstChild("ENKY_OrnPage"),
+        [11] = MainFrame:FindFirstChild("ENKY_TpPage"),
+    }
+
+    local allPages = {}
+    for _, tab in ipairs({ 1, 2, 3, 4, 5, 6, 8, 9, 10, 11 }) do
+        local p = pages[tab]
+        if p then allPages[#allPages + 1] = p end
+    end
+
+    local fullWidth, fullHeight = 560, 420
+    local collapsedWidth, collapsedHeight = 180, 30
+
+    local function setWindow()
+        MainFrame.Size = UDim2.new(0, fullWidth, 0, fullHeight)
+        MainFrame.Position = UDim2.new(0.5, -fullWidth / 2, 0.5, -fullHeight / 2)
+        MainFrame.BackgroundColor3 = theme.window
+        corner(MainFrame, 8)
+        stroke(MainFrame, theme.cyan, 0.45)
+
+        local grad = MainFrame:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient", MainFrame)
+        grad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 20, 38)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 8, 16)),
+        })
+        grad.Rotation = 35
+
+        Header.BackgroundColor3 = Color3.fromRGB(9, 13, 24)
+        corner(Header, 6)
+        Title.Text = "ENKY HUB"
+        Title.TextColor3 = theme.text
+        Title.Font = Enum.Font.GothamBold
+        Title.TextSize = 12
+
+        local line = Header:FindFirstChild("ENKYLine") or Instance.new("Frame", Header)
+        line.Name = "ENKYLine"
+        line.Size = UDim2.new(1, 0, 0, 2)
+        line.Position = UDim2.new(0, 0, 1, -2)
+        line.BackgroundColor3 = theme.cyan
+        line.BorderSizePixel = 0
+
+        for _, child in ipairs(Header:GetChildren()) do
+            if child:IsA("TextButton") then
+                child.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+                child.TextColor3 = theme.cyan
+                child.Font = Enum.Font.GothamBold
+                child.TextSize = 10
+                corner(child, 4)
+                stroke(child, theme.border, 0.7)
+            end
+        end
+
+        TabBar.Size = UDim2.new(0, 140, 1, -28)
+        TabBar.Position = UDim2.new(0, 0, 0, 28)
+        TabBar.BackgroundColor3 = theme.sidebar
+        TabBar.BackgroundTransparency = 0
+        corner(TabBar, 6)
+        stroke(TabBar, theme.border, 0.6)
+
+        local tag = TabBar:FindFirstChild("ENKYTag") or Instance.new("TextLabel", TabBar)
+        tag.Name = "ENKYTag"
+        tag.Size = UDim2.new(1, -10, 0, 14)
+        tag.Position = UDim2.new(0, 5, 0, 2)
+        tag.BackgroundTransparency = 1
+        tag.Text = "// ENKY SYSTEM"
+        tag.TextColor3 = Color3.fromRGB(130, 92, 255)
+        tag.Font = Enum.Font.GothamBold
+        tag.TextSize = 8
+        tag.TextXAlignment = Enum.TextXAlignment.Left
+
+        local bar = TabBar:FindFirstChild("ENKYActiveBar") or Instance.new("Frame", TabBar)
+        bar.Name = "ENKYActiveBar"
+        bar.Size = UDim2.new(0, 3, 0, 28)
+        bar.BackgroundColor3 = theme.cyan
+        bar.BorderSizePixel = 0
+        bar.ZIndex = 10
+
+        for _, p in ipairs(allPages) do
+            p.Position = UDim2.new(0, 148, 0, 34)
+            p.Size = UDim2.new(1, -156, 1, -40)
+            p.BackgroundColor3 = theme.page
+            p.BackgroundTransparency = 0
+            corner(p, 6)
+            stroke(p, theme.border, 0.65)
+            if p:IsA("ScrollingFrame") then
+                p.ScrollBarThickness = 5
+                p.ScrollBarImageColor3 = theme.cyan
+            end
+        end
+    end
+
+    setWindow()
+
+    local navEntries = {
+        { button = TabRaidBtn, tab = 1, label = "[R] Incursión" },
+        { button = TabFarmBtn, tab = 2, label = "[F] Granja" },
+        { button = TabQuirkBtn, tab = 3, label = "[T] Tirada" },
+        { button = TabSettingBtn, tab = 4, label = "[S] Ajustes" },
+        { button = TabInfoBtn, tab = 5, label = "[I] Info" },
+        { button = TabBar:FindFirstChild("ENKY_PotionsNavFinal"), tab = 6, label = "[P] Pociones" },
+        { button = TabBar:FindFirstChild("ENKY_TpNav"), tab = 11, label = "[T] TP" },
+        { button = TabBar:FindFirstChild("ENKY_HaloNav"), tab = 8, label = "[H] Halos" },
+        { button = TabBar:FindFirstChild("ENKY_RerollNav"), tab = 9, label = "[K] Reroll" },
+        { button = TabBar:FindFirstChild("ENKY_OrnNav"), tab = 10, label = "[O] Ornamentos" },
+    }
+
+    local spacing, startY = 32, 22
+    local activeIndex = 0
+    for i, entry in ipairs(navEntries) do
+        local b = entry.button
         if b then
-            all[#all + 1] = b
-            local myPos = startY + (#all - 1) * spacing
-            b.Size = UDim2.new(1, -12, 0, 26)
-            b.Position = UDim2.new(0, 6, 0, myPos)
+            activeIndex = activeIndex + 1
+            entry.index = activeIndex
+            local y = startY + (activeIndex - 1) * spacing
+            b.Size = UDim2.new(1, -12, 0, 28)
+            b.Position = UDim2.new(0, 6, 0, y)
+            b.Text = entry.label
             b.Font = Enum.Font.GothamBold
-            b.TextSize = 9
+            b.TextSize = 10
             b.TextXAlignment = Enum.TextXAlignment.Left
             b.ZIndex = 6
-            if not b:FindFirstChildOfClass("UICorner") then
-                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-            end
-            local s = b:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", b)
-            s.Color = Color3.fromRGB(40, 90, 140)
-            s.Thickness = 1
-            s.Transparency = 0.7
+            corner(b, 6)
+            stroke(b, theme.border, 0.7)
         end
     end
 
-    local navSelected = 1
-    local function select(i)
-        if i < 1 or i > #all then return end
-        for j, bb in ipairs(all) do
-            bb.BackgroundColor3 = (j == i) and activeBg or inactiveBg
-            bb.TextColor3 = (j == i) and activeTxt or inactiveTxt
-            -- Mismo diseño exacto en las 10 (tamaño 10 como las originales)
-            bb.Font = Enum.Font.GothamBold
-            bb.TextSize = 10
-            bb.TextXAlignment = Enum.TextXAlignment.Left
-        end
-        if bar then bar.Position = UDim2.new(0, 6, 0, startY + (i - 1) * spacing + 4) end
-    end
+    local bar = TabBar:FindFirstChild("ENKYActiveBar")
+    local originalSwitchTab = switchTab
 
-    for i, b in ipairs(all) do
-        b.MouseButton1Click:Connect(function()
-            navSelected = i
-            select(i)
+    local function hideModals()
+        pcall(function() TierModal.Visible = false end)
+        pcall(function() QuirkTargetModal.Visible = false end)
+        pcall(function()
+            if OPT.ascQueue and OPT.ascQueue.Modal then OPT.ascQueue.Modal.Visible = false end
+        end)
+        pcall(function()
+            if OPT.sb and OPT.sb.EnemyModal then OPT.sb.EnemyModal.Visible = false end
         end)
     end
-    select(1)
 
-    -- Refuerzo periódico: si otro bloque repinta los botones, se corrige solo
-    task.spawn(function()
-        while TabBar and TabBar.Parent do
-            task.wait(0.4)
-            pcall(function()
-                if MainFrame.Size.Y.Offset <= 30 then return end
-                -- Seguir la sección abierta aunque se abra desde otro botón
-                local map = { [6] = 6, [7] = 7, [8] = 8, [9] = 9, [10] = 10, [11] = 7 }
-                local idx = map[OPT.currentTab]
-                if idx then navSelected = idx end
-                select(navSelected)
+    local function selectNav(tab)
+        for _, entry in ipairs(navEntries) do
+            local b = entry.button
+            if b then
+                local selected = entry.tab == tab
+                b.BackgroundColor3 = selected and theme.navActive or theme.nav
+                b.TextColor3 = selected and theme.text or theme.muted
+                if selected then activeIndex = entry.index end
+            end
+        end
+        if bar and activeIndex > 0 then
+            bar.Position = UDim2.new(0, 6, 0, startY + (activeIndex - 1) * spacing)
+        end
+    end
+
+    local function showPage(tab)
+        -- Ocultar siempre primero: las pestañas nuevas no deben quedar visibles
+        -- junto a una pestaña base.
+        for _, p in ipairs(allPages) do p.Visible = false end
+        if tab >= 1 and tab <= 5 then
+            if originalSwitchTab then originalSwitchTab(tab) end
+        else
+            hideModals()
+            local p = pages[tab]
+            if p then p.Visible = true end
+        end
+        OPT.currentTab = tab
+        selectNav(tab)
+    end
+
+    -- Las pestañas base ya llaman a switchTab; el último manejador deja
+    -- siempre la barra y los colores en la posición unificada.
+    switchTab = showPage
+    for _, entry in ipairs(navEntries) do
+        if entry.button then
+            entry.button.MouseButton1Click:Connect(function()
+                if entry.tab > 5 then
+                    showPage(entry.tab)
+                else
+                    selectNav(entry.tab)
+                end
             end)
         end
-    end)
-end)
+    end
 
+    local function applyMinimized(collapsed)
+        OPT.isMinimized = collapsed == true
+        if collapsed then
+            TabBar.Visible = false
+            for _, p in ipairs(allPages) do p.Visible = false end
+            hideModals()
+            MainFrame.Size = UDim2.new(0, collapsedWidth, 0, collapsedHeight)
+            if OPT.MinimizeBtn then
+                OPT.MinimizeBtn.Text = "+"
+                OPT.MinimizeBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 78)
+            end
+        else
+            MainFrame.Size = UDim2.new(0, fullWidth, 0, fullHeight)
+            MainFrame.Position = UDim2.new(0.5, -fullWidth / 2, 0.5, -fullHeight / 2)
+            TabBar.Visible = true
+            if OPT.MinimizeBtn then
+                OPT.MinimizeBtn.Text = "—"
+                OPT.MinimizeBtn.BackgroundColor3 = Color3.fromRGB(36, 38, 48)
+            end
+            showPage(OPT.currentTab or 1)
+        end
+    end
+    OPT.setMinimized = applyMinimized
+
+    if OPT.MinimizeBtn then
+        -- Dejar una única conexión de minimizar; las anteriores se desconectan.
+        for _, conn in ipairs(OPT.minimizeConnections or {}) do
+            pcall(function() conn:Disconnect() end)
+        end
+        OPT.minimizeConnections = {}
+        OPT.onMinimize(function()
+            task.defer(function() applyMinimized(not (OPT.isMinimized == true)) end)
+        end)
+    end
+
+    showPage(OPT.currentTab or 1)
+    applyMinimized(OPT.isMinimized == true)
+end)
+if not okUI then
+    warn("ENKY UI: " .. tostring(errUI))
+end
