@@ -7028,6 +7028,15 @@ do
         end
     end
 
+    function SB.resetForNewTarget()
+        SB.activeMainGuid = nil
+        SB.ultHoldUntil = 0
+        SB._lastClickGuid = nil
+        SB._hpLastVal = nil
+        SB._hpLastAt = tick()
+        SB.clearHeroFlags()
+    end
+
     function SB.clearHeroFlags()
         pcall(function()
             local pi = PlayerManager and PlayerManager.PlayerInstances and PlayerManager.PlayerInstances[LocalPlayer.UserId]
@@ -7482,19 +7491,24 @@ do
         end
 
         local t1 = nil
+        local inLinkedRaid = (SB.raidLinked and isRaidRunning)
         -- 1) Prioridad manual ordenada: [1] se ataca primero, luego [2], etc.
         --    Si ninguno de la lista está en el mapa, sigue la lógica normal.
-        for _, pName in ipairs(SB.priorityList or {}) do
-            local pStr = tostring(pName)
-            local pLow = pStr:lower()
-            for _, e in ipairs(enemies) do
-                local eName = tostring(e.name)
-                if eName == pStr or (#pLow >= 3 and eName:lower():find(pLow, 1, true)) then
-                    t1 = e
-                    break
+        --    En incursión enlazada se ignora temporalmente: primero cae el jefe,
+        --    y tu lista queda guardada intacta para cuando termine.
+        if not inLinkedRaid then
+            for _, pName in ipairs(SB.priorityList or {}) do
+                local pStr = tostring(pName)
+                local pLow = pStr:lower()
+                for _, e in ipairs(enemies) do
+                    local eName = tostring(e.name)
+                    if eName == pStr or (#pLow >= 3 and eName:lower():find(pLow, 1, true)) then
+                        t1 = e
+                        break
+                    end
                 end
+                if t1 then break end
             end
-            if t1 then break end
         end
         if t1 then
             SB.lock1Guid = t1.guid
@@ -7502,7 +7516,7 @@ do
         else
             -- 2) Sin prioridad presente: jefe primero (si aplica) o el más cercano
             -- En incursión ligada, priorizar siempre al jefe (aunque el ajuste esté apagado)
-            local forceBoss = (SB.raidLinked and isRaidRunning) or bossPriorityEnabled
+            local forceBoss = inLinkedRaid or bossPriorityEnabled
             if forceBoss then
                 for _, e in ipairs(enemies) do
                     local en = tostring(e.name):lower()
@@ -7768,7 +7782,10 @@ do
     end
     if SB.ToggleBtn then
         SB.ToggleBtn.MouseButton1Click:Connect(function()
-            SB.raidLinked = false
+            -- [FIX] Si hay una incursión activa, no apagarla al prender el Skill Bug
+            -- a mano: se enlaza a la incursión en vez de matarla (antes había que
+            -- volver a prender la incursión después).
+            SB.raidLinked = isRaidRunning
             SB.pendingRaidStart = false
             SB.isRunning = not SB.isRunning
             if SB.isRunning then
@@ -8173,10 +8190,16 @@ local function autoRaidLoop()
                 task.wait(1.0)
             end
             if not isRaidRunning then break end
+            -- [FIX] Activar/REACTIVAR el Skill Bug en CADA incursión, no solo la primera.
+            -- Antes pendingRaidStart era de un solo uso: tras la primera incursión el
+            -- Skill Bug no volvía a activarse solo y había que prenderlo a mano.
             pcall(function()
-                if OPT and OPT.sb and OPT.sb.pendingRaidStart and OPT.sb.startLinkedToRaid then
+                if not (OPT and OPT.sb) then return end
+                if OPT.sb.resetForNewTarget then OPT.sb.resetForNewTarget() end
+                if OPT.sb.raidLinked and not OPT.sb.isRunning and OPT.sb.startLinkedToRaid then
                     OPT.sb.startLinkedToRaid()
                 end
+                OPT.sb.pendingRaidStart = false
             end)
 
             RaidStatusLabel.Text = "Estado: Cazando al jefe..."
@@ -8553,9 +8576,10 @@ local function autoRaidLoop()
                     local maxWaitTicks
                     local sbActivo = (OPT and OPT.sb and OPT.sb.raidLinked and OPT.sb.isRunning) or false
                     if sbActivo then
-                        -- El Skill Bug/pets matan al jefe antes de que el raid lo alcance:
-                        -- esperar solo ~2 s sin objetivo y salir para cerrar la incursión.
-                        maxWaitTicks = 10
+                        -- [FIX] Con el Skill Bug activo antes se esperaba solo ~2 s sin
+                        -- objetivo y el raid salía aunque el jefe siguiera vivo. Ahora
+                        -- se le da margen (~5 s) para que el Skill Bug lo termine.
+                        maxWaitTicks = 25
                     elseif isAscRaid then
                         if bossEngaged then
                             maxWaitTicks = 18 -- ~3.6 s tras matar al jefe
