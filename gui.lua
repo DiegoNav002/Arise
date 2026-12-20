@@ -2075,6 +2075,7 @@ findTargetRaidEnemy = function()
         local currentFloorMob = nil
         local currentFloorEnt = nil
         local maxLvl = -1
+        local ascBest = nil
 
         for guid, ent in pairs(EnemyManager.enemyEntitys) do
             local char = ent and (ent.character or ent.model or ent.entityModel)
@@ -2103,8 +2104,14 @@ findTargetRaidEnemy = function()
                     local eLevel = (ent.data and ent.data.enemyLevel) or 1
 
                     if isAsc then
-                        -- ใน Ascension Tower มีบอสตัวเดียวเสมอ ลุยทันที 100%
-                        return char, ent, true
+                        -- En Ascension puede haber adds: quedarse con el más
+                        -- fuerte (nivel y luego HP), no con el primero que salga.
+                        local eHp = (ent.data and (ent.data.maxHp or ent.data.hp)) or 0
+                        if not ascBest or eLevel > ascBest.level
+                            or (eLevel == ascBest.level and eHp > ascBest.hp) then
+                            ascBest = { char = char, ent = ent, level = eLevel, hp = eHp }
+                        end
+                        continue
                     end
 
                     local name = char.Name:lower()
@@ -2112,11 +2119,15 @@ findTargetRaidEnemy = function()
                         or name:find("boss") ~= nil 
                         or name:find("vampire") ~= nil 
                         or name:find("monarch") ~= nil 
+                        or name:find("monarca") ~= nil
+                        or name:find("dominion") ~= nil
+                        or name:find("dominio") ~= nil
                         or name:find("ashborn") ~= nil
                         or name:find("baran") ~= nil
                         or name:find("grendal") ~= nil
                         or name:find("demon") ~= nil
-                        or name:find("dominion") ~= nil)
+                        or name:find("lord") ~= nil
+                        or name:find("señor") ~= nil)
 
                     if isExplicitBoss then
                         return char, ent, true
@@ -2136,6 +2147,9 @@ findTargetRaidEnemy = function()
             end
         end
 
+        if isAsc and ascBest then
+            return ascBest.char, ascBest.ent, true
+        end
         if currentFloorMob then
             return currentFloorMob, currentFloorEnt, false
         end
@@ -7527,11 +7541,15 @@ do
                         or en:find("boss") ~= nil
                         or en:find("vampire") ~= nil
                         or en:find("monarch") ~= nil
+                        or en:find("monarca") ~= nil
+                        or en:find("dominion") ~= nil
+                        or en:find("dominio") ~= nil
                         or en:find("ashborn") ~= nil
                         or en:find("baran") ~= nil
                         or en:find("grendal") ~= nil
                         or en:find("demon") ~= nil
-                        or en:find("dominion") ~= nil then
+                        or en:find("lord") ~= nil
+                        or en:find("señor") ~= nil then
                         t1 = e
                         break
                     end
@@ -7663,10 +7681,14 @@ do
             end
 
             if SB.StatusLabel then
+                local dXZ = 0
+                if t1.pos then
+                    dXZ = math.floor((Vector2.new(t1.pos.X - hrp.Position.X, t1.pos.Z - hrp.Position.Z)).Magnitude)
+                end
                 if t2 then
-                    SB.StatusLabel.Text = string.format("🎯 Atacando: %s (%s)", tostring(t1.name), SB.formatNum(t1.hp))
+                    SB.StatusLabel.Text = string.format("🎯 Atacando: %s (%s) [%dm]", tostring(t1.name), SB.formatNum(t1.hp), dXZ)
                 else
-                    SB.StatusLabel.Text = string.format("🎯 Atacando: %s (%s) [solo 1 monstruo]", tostring(t1.name), SB.formatNum(t1.hp))
+                    SB.StatusLabel.Text = string.format("🎯 Atacando: %s (%s) [%dm · único]", tostring(t1.name), SB.formatNum(t1.hp), dXZ)
                 end
             end
             -- [FIX] Si el HP del objetivo no baja en 3 s (jefe en cambio de fase,
@@ -7838,6 +7860,12 @@ local function autoRaidLoop()
             or (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId and RaidsManager.raidsMapInfo.mapId > 0)
 
         if not isInsideRaidNow then
+            -- [NUEVO] Mientras se espera una incursión, retomar el híbrido si estaba activo.
+            -- (Solo si el Skill Bug no está corriendo, para no pelearse con él.)
+            if raidWaitForGate and OPT.hybridWanted and not OPT.hybridFarm
+                and not (OPT.sb and OPT.sb.isRunning) and OPT.startHybrid then
+                pcall(function() OPT.startHybrid(true) end)
+            end
             -- [Step 1 & 2] อยู่ในแมพหลัก: ตรวจหาเรด วาปไปแมพที่มีเรด และเข้าเรดทันที
             removeSafePlatform()
 
@@ -8029,6 +8057,9 @@ local function autoRaidLoop()
                     end
                 end
             end
+
+            -- [NUEVO] Hay incursión disponible: pausar el híbrido antes de viajar.
+            if OPT.stopHybrid and OPT.hybridFarm then pcall(OPT.stopHybrid) end
 
             -- 3. พอมีเรดแล้ว: ถ้ายังไม่ได้อยู่ที่แมพที่มีประตูเรด ให้วาปไปแมพนั้นทันที ("วาปไปเเมพที่มี")
             if targetMapId and currentMap ~= targetMapId then
@@ -8647,6 +8678,10 @@ local function autoRaidLoop()
             OPT.sb.pendingRaidStart = false
             if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
         end
+        -- [NUEVO] El raid terminó: si el híbrido estaba activo, se retoma.
+        if OPT.hybridWanted and OPT.startHybrid then
+            pcall(function() OPT.startHybrid(true) end)
+        end
         removeSafePlatform()
         RaidStatusLabel.Text = "Estado: Detenido"
     end
@@ -8715,6 +8750,10 @@ ToggleRaidBtn.MouseButton1Click:Connect(function()
             OPT.sb.raidLinked = false
             OPT.sb.pendingRaidStart = false
             if OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end
+        end
+        -- [NUEVO] Si el híbrido estaba activo antes del raid, se retoma.
+        if OPT.hybridWanted and OPT.startHybrid then
+            pcall(function() OPT.startHybrid(true) end)
         end
         removeSafePlatform()
         RaidStatusLabel.Text = "Estado: Inactivo"
@@ -10959,6 +10998,7 @@ end
 pcall(function()
     OPT.hybridFarm = OPT.hybridFarm or false
     OPT.hybridSpeedIndex = OPT.hybridSpeedIndex or 1
+    OPT.hybridWanted = OPT.hybridWanted or false
 
     local speeds = {
         { name = "Normal", delay = 0.40 },
@@ -11245,12 +11285,8 @@ pcall(function()
     end
     OPT.stopHybrid = stopHybrid
 
-    btn.MouseButton1Click:Connect(function()
-        if hybridOn then
-            stopHybrid()
-            return
-        end
-
+    local function startHybrid(keepOthers)
+        if hybridOn then return end
         hybridGen = hybridGen + 1
         local myGen = hybridGen
         hybridOn = true
@@ -11262,13 +11298,15 @@ pcall(function()
             BattleService.isAutoFindEnemy = false
         end
 
-        -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques.
-        -- Limpiar también el vínculo de raid para que no lo reactive después.
-        OPT.sb.raidLinked = false
-        OPT.sb.pendingRaidStart = false
-        OPT.sb.notInRaidSince = nil
-        pcall(function() OPT.sb.stopOtherLoops() end)
-        if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
+        if not keepOthers then
+            -- Apagar raid/farm/quirk/Skill Bug para no duplicar ataques.
+            -- Limpiar también el vínculo de raid para que no lo reactive después.
+            OPT.sb.raidLinked = false
+            OPT.sb.pendingRaidStart = false
+            OPT.sb.notInRaidSince = nil
+            pcall(function() OPT.sb.stopOtherLoops() end)
+            if OPT.sb.isRunning and OPT.sb.stop then pcall(function() OPT.sb.stop() end) end
+        end
 
         btn.BackgroundColor3 = Color3.fromRGB(50, 120, 60)
         btn.Text = "[H] AUTO HÍBRIDO: ON"
@@ -11280,6 +11318,17 @@ pcall(function()
             end
             if myGen == hybridGen then stopHybrid() end
         end)
+    end
+    OPT.startHybrid = startHybrid
+
+    btn.MouseButton1Click:Connect(function()
+        if hybridOn then
+            OPT.hybridWanted = false
+            stopHybrid()
+            return
+        end
+        OPT.hybridWanted = true
+        startHybrid(false)
     end)
 end)
 
