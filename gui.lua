@@ -1205,25 +1205,32 @@ end
 -- ====================================================================
 local function clickGuiButton(btn)
     if not btn then return end
-    pcall(function()
-        if firesignal then
+    -- [PC] Usar SOLO un método. Antes se usaban firesignal + getconnections a la vez:
+    -- si el ejecutor tiene ambos (Xeno), el botón del juego se pulsaba DOS veces y su
+    -- UI quedaba desincronizada (TP trabado, mochila rara, paneles que no responden).
+    local done = false
+    if firesignal then
+        done = pcall(function()
             firesignal(btn.MouseButton1Click)
-            firesignal(btn.Activated)
-        end
-    end)
-    pcall(function()
-        if getconnections then
+        end)
+    end
+    if not done and getconnections then
+        pcall(function()
+            local fired = false
             for _, c in ipairs(getconnections(btn.MouseButton1Click)) do
                 pcall(function() c:Fire() end)
+                fired = true
             end
-            for _, c in ipairs(getconnections(btn.Activated)) do
-                pcall(function() c:Fire() end)
+            if not fired then
+                for _, c in ipairs(getconnections(btn.Activated)) do
+                    pcall(function() c:Fire() end)
+                end
             end
-        end
-    end)
+        end)
+    end
     -- [PC] Fallback para ejecutores sin firesignal/getconnections:
     -- simula un clic izquierdo real sobre el centro del botón.
-    if not firesignal and not getconnections then
+    if not done and not getconnections then
         pcall(function()
             if VirtualUser and btn.AbsoluteSize.Magnitude > 0 then
                 local pos = btn.AbsolutePosition + (btn.AbsoluteSize / 2)
@@ -6980,7 +6987,11 @@ do
             if not SB.bsLocked and type(BattleService.getTargetInfo) == "function" then
                 SB.origGetTargetInfo = BattleService.getTargetInfo
                 BattleService.getTargetInfo = function(...)
-                    if SB.isRunning then return nil, nil end
+                    -- [FIX] Bloquear el auto-target del juego SOLO mientras el Skill Bug
+                    -- tiene un objetivo válido al que atacar. Si está esperando (sin
+                    -- monstruos, objetivo muerto, fuera de rango...), se deja atacar al
+                    -- juego normalmente: antes se quedaba sin daño hasta apagarlo.
+                    if SB.isRunning and SB.attacking then return nil, nil end
                     return SB.origGetTargetInfo(...)
                 end
                 SB.bsLocked = true
@@ -7023,6 +7034,7 @@ do
     function SB.start(customStatus)
         if SB.isRunning then return end
         SB.isRunning = true
+        SB.lastBeat = tick()
         SB.updateVisuals()
         if SB.StatusLabel then
             SB.StatusLabel.Text = customStatus or "Skill Bug: activo"
@@ -7037,6 +7049,7 @@ do
         SB.pendingRaidStart = false
         SB.notInRaidSince = nil
         SB.isRunning = true
+        SB.lastBeat = tick()
         SB.updateVisuals()
         if SB.StatusLabel then
             SB.StatusLabel.Text = "🎯 Skill Bug: atacando jefes de incursión"
@@ -7494,6 +7507,8 @@ do
 
         while SB.isRunning and myGen == SB.gen and ScreenGui and ScreenGui.Parent do
             ensureManagers()
+            SB.lastBeat = tick()
+            SB.attacking = false
 
             -- Si el jugador volvió al mundo (ya no está en ningún mapa de incursión),
             -- apagar el Skill Bug aunque el loop del raid no haya avisado.
@@ -7550,6 +7565,8 @@ do
                 SB.ultHoldUntil = 0
                 SB._lastClickGuid = nil
                 SB.clearHeroFlags()
+                SB._hpLastVal = nil
+                SB._hpLastAt = tick()
                 if EnemyManager and EnemyManager.enemyEntitys and EnemyManager.enemyEntitys[t1.guid] then
                     pcall(function() EnemyManager.enemyEntitys[t1.guid]:ShowHpBar() end)
                 end
@@ -7589,8 +7606,19 @@ do
                     SB.StatusLabel.Text = string.format("🎯 Atacando: %s (%s) [solo 1 monstruo]", tostring(t1.name), SB.formatNum(t1.hp))
                 end
             end
+            -- [FIX] Si el HP del objetivo no baja en 3 s (jefe en cambio de fase,
+            -- hilo de ataque del héroe colgado...), forzar un reinicio del ataque.
+            local hpNow = tonumber(t1.hp)
+            if hpNow ~= SB._hpLastVal then
+                SB._hpLastVal = hpNow
+                SB._hpLastAt = tick()
+            end
+            local hpStalled = (tick() - (SB._hpLastAt or tick())) > 3
+            if hpStalled then SB._hpLastAt = tick() end
+
             local stepStart = tick()
-            SB.stepTarget(t1, true, t1.guid, hrp, (t2 ~= nil) and (not holdingUlt))
+            SB.attacking = true
+            SB.stepTarget(t1, true, t1.guid, hrp, hpStalled or ((t2 ~= nil) and (not holdingUlt)))
             if tick() >= (SB.ultHoldUntil or 0) then
                 local rem = (t2 and delaySec or 0.20) - (tick() - stepStart)
                 if rem > 0.02 then
@@ -7601,6 +7629,7 @@ do
             end
 
             while SB.isRunning and ScreenGui and ScreenGui.Parent and tick() < (SB.ultHoldUntil or 0) and SB.isTargetAlive(t1) do
+                SB.lastBeat = tick()
                 if BattleService then
                     BattleService.attackEnemyGUID = t1.guid
                     BattleService.attackDebounce = false
@@ -7625,6 +7654,18 @@ do
             SB.StatusLabel.Text = "Skill Bug: Idle"
         end
     end
+
+    -- [FIX] Perro guardián: si el loop del Skill Bug se cuelga o muere por un error
+    -- interno, se detiene solo en vez de dejar el auto-target del juego bloqueado
+    -- para siempre (síntoma: "con el Skill Bug puesto no hago daño").
+    task.spawn(function()
+        while ScreenGui and ScreenGui.Parent do
+            task.wait(1)
+            if SB.isRunning and SB.lastBeat and (tick() - SB.lastBeat) > 6 then
+                SB.stop("Skill Bug: detenido (sin respuesta)")
+            end
+        end
+    end)
 
     if ScreenGui then
         ScreenGui.Destroying:Connect(function()
