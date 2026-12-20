@@ -143,6 +143,7 @@ local OPT = {
         lock1Guid = nil,
         lock1Name = nil,
         lockedNames = {},
+        priorityList = {},
         speedIndex = 1,
         speeds = {
             { label = "Fast (0.12s)", delay = 0.12 },
@@ -6946,15 +6947,38 @@ do
         return tostring(math.floor(n))
     end
 
+    function SB.togglePriority(name)
+        local key = tostring(name)
+        local idx = table.find(SB.priorityList, key)
+        if idx then
+            table.remove(SB.priorityList, idx)
+            SB.lockedNames[key] = nil
+        else
+            table.insert(SB.priorityList, key)
+            SB.lockedNames[key] = true
+        end
+        SB.updateVisuals()
+    end
+
+    function SB.movePriority(name, delta)
+        local key = tostring(name)
+        local idx = table.find(SB.priorityList, key)
+        if not idx then return end
+        local newIdx = math.clamp(idx + delta, 1, #SB.priorityList)
+        if newIdx == idx then return end
+        table.remove(SB.priorityList, idx)
+        table.insert(SB.priorityList, newIdx, key)
+        SB.updateVisuals()
+    end
+
     function SB.updateVisuals()
         if SB.Lock1Btn then
             local names = {}
-            for name, on in pairs(SB.lockedNames) do
-                if on then table.insert(names, name) end
+            for i, name in ipairs(SB.priorityList or {}) do
+                names[i] = i .. "." .. tostring(name)
             end
             if #names > 0 then
-                table.sort(names)
-                SB.Lock1Btn.Text = "🎯 Objetivos (" .. #names .. "): " .. table.concat(names, ", ")
+                SB.Lock1Btn.Text = "🎯 Prioridad (" .. #names .. "): " .. table.concat(names, " > ")
                 SB.Lock1Btn.TextColor3 = Color3.fromRGB(130, 255, 165)
                 SB.Lock1Btn.BackgroundColor3 = Color3.fromRGB(30, 55, 42)
             else
@@ -7127,7 +7151,9 @@ do
         end
 
         for idx, enemy in ipairs(enemies) do
-            local isSelected = (SB.lockedNames[tostring(enemy.name)] == true)
+            local pKey = tostring(enemy.name)
+            local pIdx = table.find(SB.priorityList or {}, pKey)
+            local isSelected = (pIdx ~= nil)
 
             local row = Instance.new("TextButton")
             row.Size = UDim2.new(1, -6, 0, rowH)
@@ -7139,9 +7165,9 @@ do
             row.Parent = SB.ModalScroll
             Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
 
-            local tag = isSelected and "[✓]" or string.format("%d.", idx)
+            local tag = pIdx and ("[" .. pIdx .. "]") or string.format("%d.", idx)
             local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1, -10, 1, 0)
+            lbl.Size = UDim2.new(1, pIdx and -46 or -10, 1, 0)
             lbl.Position = UDim2.new(0, 5, 0, 0)
             lbl.BackgroundTransparency = 1
             lbl.Text = string.format("%s %s [%.0fm] | HP: %s", tag, tostring(enemy.name), enemy.dist or 0, SB.formatNum(enemy.hp))
@@ -7154,17 +7180,32 @@ do
             lbl.Parent = row
 
             row.MouseButton1Click:Connect(function()
-                local key = tostring(enemy.name)
-                if SB.lockedNames[key] then
-                    SB.lockedNames[key] = nil
-                else
-                    SB.lockedNames[key] = true
-                end
-                SB.updateVisuals()
-                row.BackgroundColor3 = SB.lockedNames[key] and Color3.fromRGB(35, 62, 46) or Color3.fromRGB(24, 24, 30)
-                lbl.Text = ((SB.lockedNames[key] and "[OK] " or string.format("%d. ", idx)) .. tostring(enemy.name) .. " [" .. tostring(math.floor(enemy.dist or 0)) .. "m] | HP: " .. SB.formatNum(enemy.hp))
-                lbl.TextColor3 = SB.lockedNames[key] and Color3.fromRGB(130, 255, 165) or Color3.fromRGB(225, 230, 240)
+                SB.togglePriority(pKey)
+                SB.refreshEnemyModal()
             end)
+
+            -- Flechas para reordenar la prioridad (solo si ya está en la lista)
+            if pIdx then
+                local function makeArrow(txt, xPos, delta)
+                    local ar = Instance.new("TextButton")
+                    ar.Size = UDim2.new(0, 18, 1, -4)
+                    ar.Position = UDim2.new(1, xPos, 0, 2)
+                    ar.BackgroundColor3 = Color3.fromRGB(40, 60, 45)
+                    ar.Text = txt
+                    ar.TextColor3 = Color3.fromRGB(150, 255, 170)
+                    ar.Font = Enum.Font.GothamBold
+                    ar.TextSize = 9
+                    ar.ZIndex = 29
+                    ar.Parent = row
+                    Instance.new("UICorner", ar).CornerRadius = UDim.new(0, 3)
+                    ar.MouseButton1Click:Connect(function()
+                        SB.movePriority(pKey, delta)
+                        SB.refreshEnemyModal()
+                    end)
+                end
+                makeArrow("▲", -40, -1)
+                makeArrow("▼", -20, 1)
+            end
         end
 
         SB.ModalScroll.CanvasSize = UDim2.new(0, 0, 0, #enemies * (rowH + pad) + 4)
@@ -7441,20 +7482,25 @@ do
         end
 
         local t1 = nil
-        local wanted = {}
-        for name, on in pairs(SB.lockedNames) do if on then wanted[name] = true end end
-        if next(wanted) ~= nil then
-            -- los enemigos ya vienen ordenados por distancia: elegir el mas cercano
-            -- entre todos los nombres marcados (y luego seguir con el siguiente)
+        -- 1) Prioridad manual ordenada: [1] se ataca primero, luego [2], etc.
+        --    Si ninguno de la lista está en el mapa, sigue la lógica normal.
+        for _, pName in ipairs(SB.priorityList or {}) do
+            local pStr = tostring(pName)
+            local pLow = pStr:lower()
             for _, e in ipairs(enemies) do
-                if wanted[tostring(e.name)] then t1 = e; break end
+                local eName = tostring(e.name)
+                if eName == pStr or (#pLow >= 3 and eName:lower():find(pLow, 1, true)) then
+                    t1 = e
+                    break
+                end
             end
-            if not t1 then
-                return nil, nil, "Esperando objetivos fijados..."
-            end
+            if t1 then break end
+        end
+        if t1 then
             SB.lock1Guid = t1.guid
             SB.lock1Name = t1.name
         else
+            -- 2) Sin prioridad presente: jefe primero (si aplica) o el más cercano
             -- En incursión ligada, priorizar siempre al jefe (aunque el ajuste esté apagado)
             local forceBoss = (SB.raidLinked and isRaidRunning) or bossPriorityEnabled
             if forceBoss then
@@ -7709,6 +7755,7 @@ do
         SB.ModalAutoBtn.MouseButton1Click:Connect(function()
             SB.lock1Guid, SB.lock1Name = nil, nil
             SB.lockedNames = {}
+            SB.priorityList = {}
             SB.updateVisuals()
             if SB.EnemyModal then SB.EnemyModal.Visible = false end
             if SB.StatusLabel then SB.StatusLabel.Text = "🎯 Objetivo: Auto (más cercano)" end
