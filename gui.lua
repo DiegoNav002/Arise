@@ -12,6 +12,15 @@ pcall(function()
     end
 end)
 
+-- [PC] Evitar instancias duplicadas (autoexec + ejecución manual):
+-- si ya hay otra copia del HUB corriendo, se detiene antes de crear la nueva.
+if getgenv then
+    local prevStop = getgenv().__ARISE_HUB_STOP
+    if type(prevStop) == "function" then
+        pcall(prevStop)
+    end
+end
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -968,6 +977,7 @@ local findTargetRaidEnemy
 local findChestInRaid
 
 local lastEnemyNoClip = 0
+local lastAscGuard = 0
 RunService.Stepped:Connect(function()
     if isFarmRunning or isRaidRunning then
         -- Desactivar colisión de enemigos cada 0.25 s (antes era cada frame)
@@ -987,12 +997,16 @@ RunService.Stepped:Connect(function()
         end
 
         -- ป้องกันตกเหว / Void ในหอคอย Ascension (50302) เฉพาะขณะกำลังต่อสู้หรือเก็บของ
-        local hrp = getRootPart()
-        if hrp and isRaidRunning then
-            local curMap = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
-            if curMap == 50302 and (safePlatform ~= nil or findTargetRaidEnemy() ~= nil or findChestInRaid() ~= nil) then
-                if hrp.AssemblyLinearVelocity.Y < -35 then
-                    hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z)
+        -- [PC] จำกัดความถี่: บน PC รันหลายร้อยเฟรม/วินาที การสแกนศัตรูทุกเฟรมจึงทำให้เกมค้าง
+        if tick() - lastAscGuard >= 0.25 then
+            lastAscGuard = tick()
+            local hrp = getRootPart()
+            if hrp and isRaidRunning then
+                local curMap = MapManager and MapManager.currentMapData and MapManager.currentMapData.mapSlotInfo and MapManager.currentMapData.mapSlotInfo.mapId
+                if curMap == 50302 and (safePlatform ~= nil or findTargetRaidEnemy() ~= nil or findChestInRaid() ~= nil) then
+                    if hrp.AssemblyLinearVelocity.Y < -35 then
+                        hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z)
+                    end
                 end
             end
         end
@@ -1207,6 +1221,17 @@ local function clickGuiButton(btn)
             end
         end
     end)
+    -- [PC] Fallback para ejecutores sin firesignal/getconnections:
+    -- simula un clic izquierdo real sobre el centro del botón.
+    if not firesignal and not getconnections then
+        pcall(function()
+            if VirtualUser and btn.AbsoluteSize.Magnitude > 0 then
+                local pos = btn.AbsolutePosition + (btn.AbsoluteSize / 2)
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton1(pos)
+            end
+        end)
+    end
 end
 
 -- ====================================================================
@@ -2744,6 +2769,10 @@ MainFrame.ClipsDescendants = true
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
+-- [PC] Ocultar la ventana hasta que termine de construirse el diseño ENKY.
+-- Al crearse primero el diseño antiguo (7Z) y re-estilizarse después, en PC se
+-- alcanzaba a ver el HUD 7Z antes de que apareciera el de ENKY.
+MainFrame.Visible = false
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
 
 -- Header
@@ -4910,28 +4939,63 @@ do
                                 and MapManager.currentMapData.instance:IsDescendantOf(Workspace)
                                 and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
                         task.wait(0.75)
+                        -- [PC] Si el mapa no cambió (TP rechazado o lento), reintentar una vez.
+                        if DB.collecting and getCurMapIdSafe() ~= targetMapId then
+                            DB.renderUI("⚠️ Reintentando viaje a " .. getMapLabel(targetMapId) .. "...")
+                            task.wait(0.5)
+                            teleportToMap(targetMapId)
+                            local t1 = os.clock()
+                            repeat
+                                task.wait(0.15)
+                            until not DB.collecting
+                                or (os.clock() - t1 > 8)
+                                or (getCurMapIdSafe() == targetMapId)
+                            task.wait(0.6)
+                        end
                     end
 
                     if DB.collecting and getCurMapIdSafe() == targetMapId then
                         local curInst = MapManager and MapManager.currentMapData and MapManager.currentMapData.instance
+                        if not curInst then
+                            -- [PC] Esperar un momento a que el mapa termine de instanciarse.
+                            local tW = os.clock()
+                            repeat task.wait(0.2)
+                            until (MapManager and MapManager.currentMapData and MapManager.currentMapData.instance) or (os.clock() - tW > 4)
+                            curInst = MapManager and MapManager.currentMapData and MapManager.currentMapData.instance
+                        end
+                        if not curInst then
+                            DB.renderUI("⚠️ Mapa sin instancia cargada; se omite " .. getMapLabel(targetMapId))
+                        end
                         if curInst then
                             for _, entry in ipairs(byMap[targetMapId]) do
                                 if not DB.collecting then break end
                                 DB.renderUI(string.format("🐉 Recogiendo %s★ en %s...", tostring(entry.starId or "?"), getMapLabel(targetMapId)))
                                 local worldPos = curInst:GetPivot():PointToWorldSpace(Vector3.new(entry.x, entry.y, entry.z))
                                 local cRes = nil
-                                for attempt = 1, 2 do
+                                local ballCF = CFrame.new(worldPos + Vector3.new(0, 3.5, 0))
+                                for attempt = 1, 3 do
+                                    -- [PC] Esperar a que el personaje exista: tras cambiar de mapa puede tardar en reaparecer.
+                                    local tChar = os.clock()
+                                    while DB.collecting and (os.clock() - tChar < 5)
+                                        and not (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")) do
+                                        task.wait(0.15)
+                                    end
                                     local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
                                     if hrp then
-                                        pcall(function()
-                                            hrp.AssemblyLinearVelocity = Vector3.zero
-                                            hrp.CFrame = CFrame.new(worldPos + Vector3.new(0, 3.5, 0))
-                                        end)
-                                        task.wait(0.25)
-                                        if (hrp.Position - worldPos).Magnitude > 12 then
+                                        -- [PC] Fijar la posición varias veces seguidas: algunos juegos la revierten una vez.
+                                        for _ = 1, 5 do
                                             pcall(function()
                                                 hrp.AssemblyLinearVelocity = Vector3.zero
-                                                hrp.CFrame = CFrame.new(worldPos + Vector3.new(0, 3.5, 0))
+                                                hrp.AssemblyAngularVelocity = Vector3.zero
+                                                hrp.CFrame = ballCF
+                                            end)
+                                            task.wait(0.08)
+                                            if (hrp.Position - worldPos).Magnitude <= 12 then break end
+                                        end
+                                        -- [PC] Si la posición se revierte (física/anti-cheat), mover el modelo completo.
+                                        if (hrp.Position - worldPos).Magnitude > 12 and LocalPlayer.Character then
+                                            pcall(function()
+                                                LocalPlayer.Character:PivotTo(ballCF)
                                             end)
                                             task.wait(0.2)
                                         end
@@ -4958,6 +5022,20 @@ do
                                     end
                                 end
 
+                                -- [PC] Diagnóstico: avisar si el personaje nunca llegó a la esfera.
+                                if not (typeof(cRes) == "table" and cRes.success == true) then
+                                    local endHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                                    if endHrp then
+                                        local dist = math.floor((endHrp.Position - worldPos).Magnitude)
+                                        if dist > 12 then
+                                            DB.renderUI("⚠️ No se llegó a la esfera " .. tostring(entry.starId or "?") .. "★ (dist " .. dist .. ")")
+                                        end
+                                    end
+                                end
+
+                                if typeof(cRes) ~= "table" then
+                                    DB.renderUI("⚠️ Sin respuesta del servidor al recoger esfera en " .. getMapLabel(targetMapId))
+                                end
                                 if typeof(cRes) == "table" then
                                     if cRes.snapshot then
                                         DB.snap = cRes.snapshot
@@ -8893,7 +8971,12 @@ pcall(function()
     end
     local function start()
         stop()
+        local lastTick = 0
         conn = RunService.RenderStepped:Connect(function()
+            -- [PC] En PC RenderStepped corre a 60-240 FPS; limitarlo a ~0.2 s evita tirones.
+            local now = tick()
+            if now - lastTick < 0.2 then return end
+            lastTick = now
             pcall(function()
                 local ch = LocalPlayer and LocalPlayer.Character
                 if not ch then return end
@@ -11438,4 +11521,30 @@ local okUI, errUI = pcall(function()
 end)
 if not okUI then
     warn("ENKY UI: " .. tostring(errUI))
+end
+
+-- ====================================================================
+-- Mostrar la ventana solo cuando todo el diseño ENKY ya está aplicado.
+-- Si el bloque ENKY falló, igual se muestra la ventana (sin quedar invisible).
+-- ====================================================================
+pcall(function()
+    if MainFrame and MainFrame.Parent and not (OPT.isMinimized == true) then
+        MainFrame.Visible = true
+    end
+end)
+
+-- ====================================================================
+-- "Kill switch" para la próxima ejecución: detiene loops y hooks de esta
+-- instancia antes de que otra copia del HUB arranque encima.
+-- ====================================================================
+if getgenv then
+    getgenv().__ARISE_HUB_STOP = function()
+        pcall(function() isRaidRunning = false end)
+        pcall(function() isFarmRunning = false end)
+        pcall(function() raidGen = raidGen + 1 end)
+        pcall(function() farmGen = farmGen + 1 end)
+        pcall(function() hideDropsEnabled = false end)
+        pcall(function() if OPT.sb and OPT.sb.isRunning and OPT.sb.stop then OPT.sb.stop() end end)
+        pcall(function() if ScreenGui then ScreenGui:Destroy() end end)
+    end
 end
