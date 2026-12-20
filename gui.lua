@@ -11248,6 +11248,82 @@ end)
 
 
 -- ============================================================
+-- ⚡ APARTADO APARTE: Multiplicador de skills (bypass de daño)
+-- Independiente del Skill Bug: repite los remotes de ataque que el
+-- juego ya envía (HeroUseSkill, PlayerClickAttackSkill, PlayerClickAttack).
+-- x1 = normal (sin efecto). x2 / x3 = repetir la llamada 2 o 3 veces.
+-- ADVERTENCIA: el servidor puede validar y expulsar por spam de remotes.
+-- ============================================================
+pcall(function()
+    local env = (getgenv and getgenv()) or _G
+    env.ariseSkillMult = tonumber(env.ariseSkillMult) or 1
+    local mult = env.ariseSkillMult
+
+    local btn = Instance.new("TextButton", PageSettings)
+    btn.Name = "ENKY_SkillMultBtn"
+    btn.Size = UDim2.new(1, -12, 0, 30)
+    btn.Position = UDim2.new(0, 6, 0, 336)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    btn.Text = "⚡ Skills extra (bypass): x" .. mult
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(40, 90, 140)
+    st.Thickness = 1
+    st.Transparency = 0.7
+    PageSettings.CanvasSize = UDim2.new(0, 0, 0, 400)
+
+    local function updateVisual()
+        if mult <= 1 then
+            btn.Text = "⚡ Skills extra (bypass): x1 (normal)"
+            btn.BackgroundColor3 = Color3.fromRGB(20, 30, 50)
+        elseif mult == 2 then
+            btn.Text = "⚡ Skills extra (bypass): x2 (riesgo)"
+            btn.BackgroundColor3 = Color3.fromRGB(60, 45, 20)
+        else
+            btn.Text = "⚡ Skills extra (bypass): x3 (riesgo alto)"
+            btn.BackgroundColor3 = Color3.fromRGB(70, 30, 30)
+        end
+    end
+    updateVisual()
+
+    btn.MouseButton1Click:Connect(function()
+        mult = (mult % 3) + 1
+        env.ariseSkillMult = mult
+        updateVisual()
+    end)
+
+    -- Instalar el namecall hook una sola vez por sesión del ejecutor.
+    if hookmetamethod and getnamecallmethod and not env.ariseSkillMultHooked then
+        env.ariseSkillMultHooked = true
+        pcall(function()
+            local oldNamecall
+            oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+                local multNow = tonumber(env.ariseSkillMult) or 1
+                local isTarget = false
+                if multNow > 1 then
+                    pcall(function()
+                        if getnamecallmethod() == "FireServer" then
+                            local nm = self.Name
+                            isTarget = (nm == "HeroUseSkill" or nm == "PlayerClickAttackSkill" or nm == "PlayerClickAttack")
+                        end
+                    end)
+                end
+                if isTarget then
+                    local res = oldNamecall(self, ...)
+                    for _ = 2, multNow do
+                        pcall(oldNamecall, self, ...)
+                    end
+                    return res
+                end
+                return oldNamecall(self, ...)
+            end)
+        end)
+    end
+end)
+
+-- ============================================================
 -- ENKY · configuración visual y navegación unificada
 -- ============================================================
 local okUI, errUI = pcall(function()
