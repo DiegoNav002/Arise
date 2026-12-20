@@ -950,6 +950,9 @@ local safePlatform = nil
 
 local raidWinCount = 0
 local mobKillCount = 0
+-- [NUEVO] Si es true, el raid automático NO viaja al mapa hasta que la
+-- incursión esté realmente abierta (se detecta en openGates).
+local raidWaitForGate = true
 
 local function getRootPart()
     local char = LocalPlayer.Character
@@ -7894,6 +7897,11 @@ local function autoRaidLoop()
                     end
                 end
                 if not targetRaidId then
+                    if raidWaitForGate then
+                        RaidStatusLabel.Text = "Estado: esperando a que abra la incursión del evento..."
+                        task.wait(1.0)
+                        continue
+                    end
                     targetRaidId = mapCfg.eventRaidId
                     targetMapId = 50001
                 end
@@ -7957,7 +7965,12 @@ local function autoRaidLoop()
                     end
                 end
 
-                -- หากใน openGates ไม่มีข้อมูล แต่ต้องการท้าทายชั้นที่เลือกไว้โดยตรง (ใช้เฉพาะ mapCfg ของชั้นนั้นๆ)
+                -- Si no hay puerta en openGates: esperar (por defecto) o retar el piso directo.
+                if not targetRaidId and raidWaitForGate then
+                    RaidStatusLabel.Text = "Estado: esperando puerta de Ascensión abierta..."
+                    task.wait(1.0)
+                    continue
+                end
                 if not targetRaidId then
                     for offset = 10, 1, -1 do
                         if activeTiers[offset] then
@@ -11345,6 +11358,40 @@ pcall(function()
             end)
         end)
     end
+end)
+
+-- ============================================================
+-- 🚪 Modo espera de incursión: no viajar al mapa si la puerta no está abierta
+-- ============================================================
+pcall(function()
+    local btn = Instance.new("TextButton", PageSettings)
+    btn.Name = "ENKY_RaidWaitBtn"
+    btn.Size = UDim2.new(1, -12, 0, 30)
+    btn.Position = UDim2.new(0, 6, 0, 372)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(40, 90, 140)
+    st.Thickness = 1
+    st.Transparency = 0.7
+    PageSettings.CanvasSize = UDim2.new(0, 0, 0, 440)
+
+    local function upd()
+        if raidWaitForGate then
+            btn.Text = "🚪 Incursión: esperar puerta abierta (SÍ)"
+            btn.BackgroundColor3 = Color3.fromRGB(35, 60, 40)
+        else
+            btn.Text = "🚪 Incursión: viajar sin puerta (NO)"
+            btn.BackgroundColor3 = Color3.fromRGB(60, 40, 20)
+        end
+    end
+    upd()
+    btn.MouseButton1Click:Connect(function()
+        raidWaitForGate = not raidWaitForGate
+        upd()
+    end)
 end)
 
 -- ============================================================
