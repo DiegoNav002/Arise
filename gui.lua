@@ -11536,6 +11536,9 @@ local okUI, errUI = pcall(function()
             OPT.guiLastPosition = MainFrame.Position
             OPT.isMinimized = true
             if OPT.MinimizeBtn then OPT.MinimizeBtn.Text = "+" end
+            -- [FIX] Al cerrar el HUB también se cierran los modales abiertos
+            -- (selector de Skill Bug, cola de ascensión, tiers, quirk...).
+            hideModals()
             MainFrame.Visible = false
         else
             MainFrame.Visible = true
