@@ -6239,7 +6239,6 @@ QuirkPickTargetBtn.MouseButton1Click:Connect(function()
 end)
 
 local function autoQuirkLoop()
-    if OPT.stopHybrid then OPT.stopHybrid() end
     quirkRollCount = 0
     QuirkStatusLabel.TextColor3 = Color3.fromRGB(200, 200, 255)
     local modeTitle = (quirkTypeIndex == 3 and "Grado de equipo" or (quirkTypeIndex == 2 and "Rasgo de arma" or "Rasgo de héroe"))
@@ -6555,12 +6554,6 @@ ToggleQuirkBtn.MouseButton1Click:Connect(function()
             ToggleRaidBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
             ToggleRaidBtn.Text = (OPT and OPT.ascQueue and OPT.ascQueue.getRaidBtnText) and OPT.ascQueue.getRaidBtnText(false) or "INICIAR INCURSIÓN AUTO"
             RaidStatusLabel.Text = "Estado: Inactivo"
-        end
-        if isFarmRunning then
-            isFarmRunning = false
-            ToggleFarmBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-            ToggleFarmBtn.Text = "INICIAR FARMEO DE MAPAS"
-            FarmStatusLabel.Text = "Estado: Inactivo"
         end
         if OPT and OPT.sb and OPT.sb.isRunning and OPT.sb.stop then
             OPT.sb.raidLinked = false
@@ -7860,12 +7853,6 @@ local function autoRaidLoop()
             or (RaidsManager and RaidsManager.raidsMapInfo and RaidsManager.raidsMapInfo.mapId and RaidsManager.raidsMapInfo.mapId > 0)
 
         if not isInsideRaidNow then
-            -- [NUEVO] Mientras se espera una incursión, retomar el híbrido si estaba activo.
-            -- (Solo si el Skill Bug no está corriendo, para no pelearse con él.)
-            if raidWaitForGate and OPT.hybridWanted and not OPT.hybridFarm
-                and not (OPT.sb and OPT.sb.isRunning) and OPT.startHybrid then
-                pcall(function() OPT.startHybrid(true) end)
-            end
             -- [Step 1 & 2] อยู่ในแมพหลัก: ตรวจหาเรด วาปไปแมพที่มีเรด และเข้าเรดทันที
             removeSafePlatform()
 
@@ -11332,6 +11319,41 @@ pcall(function()
     end)
 end)
 
+
+-- ============================================================
+-- 🔁 Coordinador Raid ↔ Híbrido
+-- Si el híbrido estaba activo cuando empezó la incursión, se pausa
+-- dentro de la mazmorra y se retoma al salir / esperar la siguiente.
+-- ============================================================
+task.spawn(function()
+    while ScreenGui and ScreenGui.Parent do
+        task.wait(1)
+        pcall(function()
+            local mapCfg = getCurrentMapConfig()
+            local nowMap = MapManager and MapManager.currentMapData
+                and MapManager.currentMapData.mapSlotInfo
+                and MapManager.currentMapData.mapSlotInfo.mapId
+            local inDungeon = (nowMap ~= nil) and (
+                (nowMap >= 50100 and nowMap <= 50200)
+                or nowMap == 50302
+                or nowMap == 50403
+                or (mapCfg and mapCfg.raidMapId and nowMap == mapCfg.raidMapId)
+            )
+            if not OPT.hybridWanted then return end
+            if inDungeon then
+                if OPT.hybridFarm and OPT.stopHybrid then OPT.stopHybrid() end
+            else
+                -- Fuera de la mazmorra: si el raid está esperando, el híbrido manda.
+                if isRaidRunning and OPT.sb and OPT.sb.isRunning and OPT.sb.stop then
+                    pcall(function() OPT.sb.stop() end)
+                end
+                if not OPT.hybridFarm and not (OPT.sb and OPT.sb.isRunning) and OPT.startHybrid then
+                    OPT.startHybrid(true)
+                end
+            end
+        end)
+    end
+end)
 
 -- ============================================================
 -- ⚡ APARTADO APARTE: Multiplicador de skills (bypass de daño)
